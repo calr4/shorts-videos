@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spokewell Cycles | We fix every part</title>
+<style>
+  :root { --green:#0f3d2e; --deep:#0a2c21; --cream:#f4ead2; --orange:#ff6a1a; --yellow:#ffd23f; --mint:#9ad4b8; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--green); color: var(--cream); font-family: "DM Sans", "Helvetica Neue", Arial, sans-serif; overflow-x: hidden; }
+  h1, h2, h3, .logo, .btn, .pill, .kick, #count { font-family: "DM Sans", "Helvetica Neue", Arial, sans-serif; font-weight: 900; font-style: italic; letter-spacing: -.5px; }
+  body.film { padding-top: 62px; }
+  body.film::-webkit-scrollbar { display: none; }
+  #bar, #cap, #sb, #dot, #sheet { display: none; }
+  body.film #bar { display: flex; position: fixed; z-index: 90; top: 0; left: 0; right: 0; height: 62px; background: #e8ebe6; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #c3cbc4; }
+  #bar .nav { display: flex; gap: 12px; color: #76837b; font-size: 26px; line-height: 1; }
+  #bar .url { flex: 1; height: 40px; border-radius: 20px; background: #fff; display: flex; align-items: center; gap: 9px; padding: 0 16px; font-size: 19px; color: #1d2a24; font-weight: 500; box-shadow: inset 0 0 0 1px #d2dad3; }
+  #bar .lock { width: 13px; height: 11px; background: #5b6961; border-radius: 3px; position: relative; margin-top: 5px; }
+  #bar .lock::before { content: ""; position: absolute; left: 2px; top: -8px; width: 9px; height: 10px; border: 2.5px solid #5b6961; border-bottom: 0; border-radius: 6px 6px 0 0; box-sizing: border-box; }
+  #bar .dots { color: #76837b; font-size: 26px; }
+  body.film #cap { display: block; position: fixed; z-index: 95; left: 0; right: 0; top: 122px; text-align: center; pointer-events: none; }
+  #cap span { display: inline-block; max-width: 440px; background: #fffdf6; color: #0d2a20; font-weight: 800; font-size: 27px; line-height: 1.18; padding: 13px 22px 14px; border-radius: 18px; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  #cap em { font-style: normal; color: #e2530a; }
+  #cap small { display: block; font-weight: 700; font-size: 18px; color: #4f6259; margin-top: 4px; }
+  body.film #sb { display: block; position: fixed; z-index: 85; right: 5px; top: 70px; width: 7px; height: 600px; border-radius: 4px; background: rgba(244,234,210,.12); }
+  #sb i { position: absolute; left: 0; width: 7px; border-radius: 4px; background: rgba(244,234,210,.6); }
+  body.film #dot { display: block; position: fixed; z-index: 99; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(255,255,255,.35); border: 3px solid #fff; box-shadow: 0 0 0 3px rgba(10,30,22,.6), 0 6px 18px rgba(0,0,0,.4); opacity: 0; pointer-events: none; }
+
+  /* film-only step sheet (prompt card, then chat box) */
+  body.film #sheet { display: block; position: fixed; z-index: 92; left: 0; right: 0; top: 0; height: 960px; background: #f7f3ea; border-radius: 28px 28px 0 0; box-shadow: 0 -14px 44px rgba(0,0,0,.5); }
+  #pc, #chat { position: absolute; left: 24px; right: 76px; top: 16px; }
+  #pc .hd { font-weight: 800; font-size: 13.5px; letter-spacing: 2.5px; color: #6d7c72; height: 26px; }
+  .pbox { position: relative; height: 172px; border-radius: 16px; background: #fff; border: 1.5px solid #dcd9cc; overflow: hidden; }
+  .pbox pre, #chatText { font-family: "DejaVu Sans Mono", monospace; font-size: 15px; line-height: 1.5; white-space: pre-wrap; color: #17251e; }
+  .pbox pre { position: absolute; left: 0; right: 0; top: 0; padding: 12px 16px; }
+  .pbox .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: linear-gradient(rgba(255,255,255,0), #fff); }
+  #copy { margin: 13px auto 0; width: 250px; height: 54px; border-radius: 16px; background: var(--orange); color: #fff; font-weight: 800; font-size: 21px; text-align: center; line-height: 54px; }
+  #copy.on { background: #1f8a5b; }
+  #chat .who { height: 34px; display: flex; align-items: baseline; gap: 12px; }
+  #chat .who b { font-family: "Bitter", Georgia, serif; font-weight: 800; font-size: 26px; color: #17251e; }
+  #chat .who span { color: #6d7c72; font-size: 16px; font-weight: 600; }
+  #box { position: relative; margin-top: 6px; height: 176px; border-radius: 18px; background: #fff; border: 1.5px solid #dcd9cc; padding: 12px 16px; overflow: hidden; box-shadow: 0 6px 18px rgba(20,50,35,.1); }
+  #chatText.ph { color: #97a39b; font-family: "DM Sans", sans-serif; font-size: 17px; }
+  #send { position: absolute; right: 12px; bottom: 12px; width: 46px; height: 46px; border-radius: 14px; background: #17251e; box-shadow: 0 0 0 5px #fff; }
+  #send::after { content: ""; position: absolute; left: 15px; top: 13px; width: 13px; height: 13px; border-left: 4px solid #fff; border-top: 4px solid #fff; transform: rotate(45deg) translate(3px,3px); }
+  #bubble { display: none; margin: 8px 0 0 90px; background: #e7e3d6; border-radius: 18px 18px 6px 18px; padding: 11px 14px; font-family: "DejaVu Sans Mono", monospace; font-size: 14.5px; line-height: 1.45; color: #17251e; }
+  #work { display: none; margin-top: 20px; font-size: 21px; font-weight: 800; color: #17251e; }
+  #track { display: none; margin-top: 10px; height: 12px; border-radius: 6px; background: #dcd9cc; overflow: hidden; }
+  #track i { display: block; height: 100%; width: 0; background: var(--orange); border-radius: 6px; }
+
+  /* the site */
+  #page { max-width: 540px; margin: 0 auto; position: relative; }
+  .top { position: sticky; top: 0; z-index: 30; height: 50px; background: rgba(10,44,33,.96); display: flex; align-items: center; padding: 0 16px; gap: 16px; border-bottom: 1px solid rgba(244,234,210,.14); }
+  body.film .top { top: 62px; }
+  .logo { font-size: 21px; margin-right: auto; display: flex; align-items: center; gap: 8px; }
+  .logo i { width: 22px; height: 22px; border-radius: 50%; border: 5px solid var(--cream); box-shadow: inset 0 0 0 3px var(--orange); }
+  .top a { color: var(--cream); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .pill { background: var(--cream); color: var(--green) !important; padding: 6px 13px; border-radius: 16px; font-size: 14.5px !important; letter-spacing: 0; }
+  .pill.on { background: var(--orange); color: #fff !important; }
+  .stage { position: relative; height: calc(100vh - 50px + 1250px); background: var(--green); }
+  .pin { position: sticky; top: 50px; height: calc(100vh - 50px); overflow: hidden; background: radial-gradient(ellipse 340px 300px at 50% 275px, #1f6a4e, #134a37 55%, var(--green) 100%); }
+  body.film .stage { height: 2098px; }
+  body.film .pin { top: 112px; height: 848px; }
+  #cv { position: absolute; left: 0; top: 0; display: block; }
+  .hero { position: absolute; left: 0; right: 0; top: 488px; text-align: center; padding: 0 20px; }
+  .hero .hl { position: relative; height: 86px; }
+  .hero h1 { position: absolute; left: 0; right: 0; top: 0; font-size: 41px; line-height: 1.04; text-transform: uppercase; }
+  .hero h1 em { color: var(--orange); }
+  #count { display: inline-block; margin-top: 8px; font-size: 17px; letter-spacing: 0; padding: 8px 18px; border-radius: 20px; background: rgba(244,234,210,.12); box-shadow: inset 0 0 0 1.5px rgba(244,234,210,.4); }
+  #count.on { background: var(--orange); color: #fff; box-shadow: none; }
+  .hint { margin-top: 12px; color: var(--mint); font-size: 15px; font-weight: 600; }
+  section { padding: 34px 22px 12px; position: relative; }
+  section.band { background: var(--deep); padding-bottom: 30px; margin-top: 24px; }
+  .kick { color: var(--orange); font-size: 15px; letter-spacing: 2px; text-transform: uppercase; }
+  section h2 { font-size: 38px; line-height: 1.04; margin-top: 4px; text-transform: uppercase; }
+  .card { background: var(--cream); color: var(--green); border-radius: 22px; padding: 16px; margin-top: 14px; display: flex; gap: 16px; align-items: center; box-shadow: 0 10px 28px rgba(0,0,0,.3); }
+  .card svg { flex: 0 0 92px; height: 92px; border-radius: 18px; background: var(--green); }
+  .card h3 { font-size: 23px; display: flex; justify-content: space-between; align-items: baseline; }
+  .card h3 span { color: #d9520c; font-size: 21px; }
+  .card p { color: #3d5a4e; font-size: 15px; margin-top: 3px; line-height: 1.35; font-weight: 500; }
+  .btn { margin-top: 9px; background: var(--green); color: var(--cream); font-size: 16px; padding: 9px 22px; border-radius: 13px; border: 0; cursor: pointer; letter-spacing: 0; }
+  .btn.on { background: var(--orange); color: #fff; }
+  .steps3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .steps3 div { background: rgba(244,234,210,.08); border-radius: 18px; padding: 14px 12px; font-size: 14.5px; line-height: 1.35; color: #cfe3d6; box-shadow: inset 0 0 0 1.5px rgba(244,234,210,.16); }
+  .steps3 b { display: block; color: var(--cream); font-weight: 900; font-style: italic; font-size: 19px; margin: 6px 0 3px; }
+  .steps3 i { font-style: normal; display: inline-flex; width: 30px; height: 30px; border-radius: 50%; background: var(--yellow); color: var(--green); font-weight: 900; align-items: center; justify-content: center; }
+  .rev { background: rgba(244,234,210,.08); border-radius: 18px; padding: 16px 18px; margin-top: 12px; box-shadow: inset 0 0 0 1.5px rgba(244,234,210,.16); }
+  .stars { color: var(--yellow); font-size: 19px; letter-spacing: 3px; }
+  .rev p { font-size: 17px; line-height: 1.4; margin-top: 4px; }
+  .rev small { display: block; margin-top: 6px; color: var(--mint); font-weight: 700; font-size: 14px; }
+  .info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .info div { background: var(--cream); color: var(--green); border-radius: 18px; padding: 14px 16px; font-size: 15.5px; line-height: 1.4; font-weight: 500; }
+  .info b { display: block; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #d9520c; margin-bottom: 4px; }
+  footer { margin-top: 26px; padding: 24px 22px 40px; background: var(--deep); color: var(--mint); font-size: 14.5px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<script type="text/plain" id="prompt">Build a single-file website (one index.html, no libraries, no external images or fonts) for Spokewell Cycles, a made-up neighbourhood bike repair shop.
+
+Look: deep racing green page (#0f3d2e, with #0a2c21 for darker bands), cream text and cards (#f4ead2), signal orange (#ff6a1a) for highlights, a sunny yellow bike frame (#ffd23f), heavy italic sans-serif headings with a sporty slant, mobile-first at 540px wide.
+
+Centrepiece: a canvas pinned under the top bar for the first three screens of scrolling. Draw a chunky, solid, flat-shaded 3D bicycle (fat cream tyres, thick yellow frame tubes, filled shapes, not thin lines) using your own rotate-and-project maths and a painter's sort (no WebGL). It swings gently from side to side all the time so it clearly reads as 3D, and the wheels and pedals keep turning. Scroll position drives an exploded view, and scrolling back up plays it in reverse:
+1) the bike starts whole;
+2) it comes apart: the two wheels slide outwards, the saddle and the handlebars lift up, the chain and the pedals drop down, the frame stays in the middle;
+3) each part gets a small label with a thin leader line (Wheel, Frame, Saddle, Bars, Chain, Pedals), and the parts flash orange one after another as if being checked, each label gaining a tick;
+4) the parts snap back together with a small bounce;
+5) the wheels spin fast and speed lines streak past behind the bike.
+
+Under the bike, pinned with it, show one headline at a time that cross-fades as the scroll moves on: "We fix every part." / "Taken apart. Put right." / "Back on the road by Friday." Below the headline put a pill that counts "Parts checked 0 of 6" up to 6 as the parts flash, then turns orange and says "Ready to ride".
+
+Then normal sections: a sticky top bar with the logo, Repairs, Visit and a pill that counts bookings ("Booked 0"); "Repairs" with three cream cards (Tune-up $45, Puncture fix $15, Full service $120), each with a small drawn icon, one line of description and a Book button that turns orange, says Booked and raises the count in the top bar; a three-step row (Drop off, We fix, Ride away) with a one-line note each; two short customer reviews with stars; a made-up address, phone number and opening hours; a footer saying the shop is made up.
+
+Make sections fade and slide in as they scroll into view. No placeholder text anywhere.</script>
+
+<div id="bar"><div class="nav"><span>&#8249;</span><span>&#8250;</span></div><div class="url"><i class="lock"></i>spokewellcycles.example</div><div class="dots">&#8943;</div></div>
+<div id="cap"><span></span></div>
+<div id="sb"><i></i></div>
+<div id="dot"></div>
+<div id="sheet">
+  <div id="pc"><div class="hd">THE PROMPT</div><div class="pbox"><pre id="pcText"></pre><div class="fade"></div></div><div id="copy">Copy prompt</div></div>
+  <div id="chat"><div class="who"><b>Claude</b><span>What should we build?</span></div><div id="box"><span id="chatText" class="ph"></span><i id="send"></i></div><div id="bubble"></div><div id="work"></div><div id="track"><i id="prog"></i></div></div>
+</div>
+
+<div id="page">
+  <nav class="top"><div class="logo"><i></i>Spokewell</div><a href="#repairs">Repairs</a><a href="#visit">Visit</a><a href="#repairs" class="pill" id="booked">Booked 0</a></nav>
+  <div class="stage" id="stage">
+    <div class="pin" id="pin">
+      <canvas id="cv"></canvas>
+      <div class="hero">
+        <div class="hl">
+          <h1 id="h0">We fix<br><em>every part.</em></h1>
+          <h1 id="h1">Taken apart.<br><em>Put right.</em></h1>
+          <h1 id="h2">Back on the road<br><em>by Friday.</em></h1>
+        </div>
+        <div id="count">Parts checked 0 of 6</div>
+        <div class="hint">Scroll to take the bike apart</div>
+      </div>
+    </div>
+  </div>
+  <section id="repairs">
+    <div class="kick rv">Repairs</div><h2 class="rv">Pick your fix</h2>
+    <div id="cards"></div>
+  </section>
+  <section class="band">
+    <div class="kick rv">How it works</div><h2 class="rv">Three easy steps</h2>
+    <div class="steps3 rv">
+      <div><i>1</i><b>Drop off</b>Roll in any morning, no booking queue.</div>
+      <div><i>2</i><b>We fix</b>Every part checked, a text when done.</div>
+      <div><i>3</i><b>Ride away</b>Pay on pickup and pedal home.</div>
+    </div>
+  </section>
+  <section>
+    <div class="kick rv">Reviews</div><h2 class="rv">Riders say</h2>
+    <div class="rev rv"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>My gears have not been this quiet since the day I bought the bike.</p><small>Ottilie, daily commuter</small></div>
+    <div class="rev rv"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>Flat tyre at nine, back on the road before lunch. Fair price too.</p><small>Bram, weekend rider</small></div>
+  </section>
+  <section id="visit">
+    <div class="kick rv">Visit</div><h2 class="rv">Find the workshop</h2>
+    <div class="info rv"><div><b>Workshop</b>7 Gearwheel Lane<br>Pedalbrook</div><div><b>Open</b>Monday to Saturday<br>8 am to 6 pm<br>555 0177</div></div>
+  </section>
+  <footer>Spokewell Cycles is a made-up bike shop. This demo site was built by AI.</footer>
+</div>
+
+<script>
+(function () {
+  var FILM = /[?&]film=1/.test(location.search);
+  if (FILM) document.body.className = 'film';
+  var $ = function (s) { return document.querySelector(s); };
+  var clamp = function (x) { return Math.max(0, Math.min(1, x)); };
+  var ease = function (x) { x = clamp(x); return x * x * (3 - 2 * x); };
+  var st = function (p, a, b) { return clamp((p - a) / (b - a)); };
+  var land = function (x) { x = clamp(x); return x < 0.7 ? (x / 0.7) * (x / 0.7) : 1 + 0.09 * Math.sin(Math.PI * (x - 0.7) / 0.3); };   // snap in, then a small bounce
+
+  // ---- repair cards with working Book buttons ----
+  var ICONS = [
+    '<g transform="rotate(-40 46 46)"><rect x="40" y="26" width="12" height="48" rx="5" fill="#f4ead2"/><circle cx="46" cy="24" r="15" fill="#f4ead2"/><rect x="41" y="6" width="10" height="18" fill="#0f3d2e"/><circle cx="46" cy="70" r="4" fill="#0f3d2e"/></g>',
+    '<circle cx="46" cy="46" r="27" fill="none" stroke="#f4ead2" stroke-width="13"/><circle cx="46" cy="46" r="15" fill="none" stroke="#9ad4b8" stroke-width="3"/><rect x="56" y="14" width="24" height="15" rx="5" fill="#ff6a1a" transform="rotate(38 68 21)"/>',
+    '<g fill="#ffd23f"><circle cx="46" cy="46" r="23"/><rect x="40" y="12" width="12" height="68" rx="3"/><rect x="12" y="40" width="68" height="12" rx="3"/><rect x="40" y="12" width="12" height="68" rx="3" transform="rotate(45 46 46)"/><rect x="40" y="12" width="12" height="68" rx="3" transform="rotate(-45 46 46)"/></g><circle cx="46" cy="46" r="10" fill="#0f3d2e"/>'
+  ];
+  var fixes = [['Tune-up', '$45', 'Gears, brakes and bolts set just right.'], ['Puncture fix', '$15', 'New tube fitted while you wait.'], ['Full service', '$120', 'Stripped, cleaned, rebuilt like new.']];
+  var booked = {}, cards = $('#cards');
+  fixes.forEach(function (f, i) {
+    var d = document.createElement('div'); d.className = 'card rv';
+    d.innerHTML = '<svg viewBox="0 0 92 92">' + ICONS[i] + '</svg><div style="flex:1"><h3>' + f[0] + '<span>' + f[1] + '</span></h3><p>' + f[2] + '</p><button class="btn">Book</button></div>';
+    cards.appendChild(d);
+  });
+  var btns = [].slice.call(document.querySelectorAll('.btn'));
+  function paintBooked() { var n = 0; btns.forEach(function (b, i) { var on = !!booked[i]; if (on) n++; b.className = 'btn' + (on ? ' on' : ''); b.textContent = on ? 'Booked ✓' : 'Book'; }); var v = $('#booked'); v.textContent = 'Booked ' + n; v.className = 'pill' + (n ? ' on' : ''); }
+  btns.forEach(function (b, i) { b.addEventListener('click', function () { booked[i] = !booked[i]; paintBooked(); }); });
+
+  // ---- chunky flat-shaded 3D bicycle: own rotate-and-project maths, painter's sort ----
+  var cv = $('#cv'), ctx = cv.getContext('2d'), pin = $('#pin'), CW = 540, CH = 848, DPR = 2;
+  var view = { cy: 300, s: 146, k: 1 };                 // where the bike sits in the canvas and how big it is
+  var CAMD = 7, TILT = 0.2, ct = Math.cos(TILT), sn = Math.sin(TILT), ca = 1, sa = 0;
+  var LIGHT = (function () { var v = [-0.45, 0.7, 0.62], l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); return [v[0] / l, v[1] / l, v[2] / l]; })();
+  function rot(p) { var X = p[0] * ca + p[2] * sa, Z = -p[0] * sa + p[2] * ca; return [X, p[1] * ct - Z * sn, p[1] * sn + Z * ct]; }
+  function proj(v) { var k = CAMD / (CAMD - v[2]); return [CW / 2 + v[0] * view.s * k, view.cy - v[1] * view.s * k]; }
+  var scene = [], cur = null;
+  var ORANGE = [255, 106, 26], CREAM = [246, 236, 212], CREAM2 = [230, 215, 182], YELLOW = [255, 210, 63], MINT = [150, 212, 182], STEEL = [134, 156, 176], WHITE = [255, 252, 244];
+  // a convex polygon in the bike's side plane (x, y), extruded between two depths: every solid of the bike is one of these
+  function prism(poly, z0, z1, col, layer) {
+    var a = poly.map(function (q) { return [q[0], q[1], z0]; }), b = poly.map(function (q) { return [q[0], q[1], z1]; }), n = poly.length, o = { f: [{ p: a }, { p: b }], col: col, layer: layer, part: cur };
+    for (var i = 0; i < n; i++) { var j = (i + 1) % n; o.f.push({ p: [a[i], a[j], b[j], b[i]] }); }
+    scene.push(o); return o;
+  }
+  function tube(A, B, w, z0, z1, col, layer) { var dx = B[0] - A[0], dy = B[1] - A[1], l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l * w, ny = dx / l * w; return prism([[A[0] + nx, A[1] + ny], [B[0] + nx, B[1] + ny], [B[0] - nx, B[1] - ny], [A[0] - nx, A[1] - ny]], z0, z1, col, layer); }
+  function disc(c, r, n, z0, z1, col, layer, a0) { var poly = []; for (var i = 0; i < n; i++) { var a = (a0 || 0) + i / n * 6.2832; poly.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); } return prism(poly, z0, z1, col, layer); }
+  function shade(c, k) { return 'rgb(' + Math.round(Math.min(255, c[0] * k)) + ',' + Math.round(Math.min(255, c[1] * k)) + ',' + Math.round(Math.min(255, c[2] * k)) + ')'; }
+  function centre(pts) { var c = [0, 0, 0]; pts.forEach(function (q) { c[0] += q[0]; c[1] += q[1]; c[2] += q[2]; }); return [c[0] / pts.length, c[1] / pts.length, c[2] / pts.length]; }
+
+  // the six parts: where each one goes in the exploded view, and where its label sits
+  var PARTS = {
+    wr: { off: [-0.36, 0, 0], chk: 0 }, wf: { off: [0.36, 0, 0], chk: 0, label: 'Wheel', at: [0.95, 0.66, 0], d: [-4, -26] },
+    fr: { off: [0, 0.04, 0], chk: 1, label: 'Frame', at: [0.1, 0.80, 0], d: [0, -26] },
+    sa: { off: [-0.16, 0.44, 0], chk: 2, label: 'Saddle', at: [-0.74, 0.97, 0], d: [-50, -2] },
+    ba: { off: [0.14, 0.42, 0], chk: 3, label: 'Bars', at: [0.56, 1.0, 0.3], d: [58, -4] },
+    ch: { off: [-0.25, -0.74, 0.1], chk: 4, label: 'Chain', at: [-0.95, -0.1, 0.17], d: [-16, 30] },
+    pe: { off: [0.56, -0.72, 0.25], chk: 5, label: 'Pedals', at: [-0.12, -0.34, 0.2], d: [40, 22] }
+  };
+  var R = [-0.95, 0], F = [0.95, 0], BB = [-0.12, -0.08], ST = [-0.38, 0.72], HB = [0.66, 0.62], HT = [0.58, 0.86];
+  function wheel(c, th) {
+    var N = 20, i, a0, a1, rr = function (r, a) { return [c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]; };
+    for (i = 0; i < N; i++) {
+      a0 = th + i / N * 6.2832; a1 = th + (i + 1) / N * 6.2832;
+      prism([rr(0.47, a0), rr(0.66, a0), rr(0.66, a1), rr(0.47, a1)], -0.085, 0.085, i % 2 ? CREAM : CREAM2, 0);      // fat tyre
+      prism([rr(0.41, a0), rr(0.47, a0), rr(0.47, a1), rr(0.41, a1)], -0.045, 0.045, MINT, 0);                          // rim
+    }
+    for (i = 0; i < 6; i++) { a0 = th + i / 6 * 6.2832; tube(rr(0.06, a0), rr(0.42, a0), 0.016, -0.014, 0.014, WHITE, 0); if (i % 3 === 0) tube(rr(0.24, a0), rr(0.36, a0), 0.04, -0.03, 0.03, ORANGE, 0); }
+    disc(c, 0.085, 8, -0.07, 0.07, STEEL, 0, th);
+  }
+  function buildScene(spin) {
+    scene = [];
+    cur = 'wr'; wheel(R, -spin); cur = 'wf'; wheel(F, -spin - 0.4);
+    cur = 'fr';
+    tube(ST, HT, 0.05, -0.055, 0.055, YELLOW, 0); tube(BB, HB, 0.058, -0.06, 0.06, YELLOW, 0); tube(BB, ST, 0.052, -0.055, 0.055, YELLOW, 0);
+    tube([0.675, 0.575], [0.565, 0.905], 0.062, -0.065, 0.065, YELLOW, 1);                    // head tube
+    [-1, 1].forEach(function (s) {
+      tube(BB, R, 0.032, s * 0.11 - 0.024, s * 0.11 + 0.024, YELLOW, s * 2); tube(ST, R, 0.03, s * 0.11 - 0.024, s * 0.11 + 0.024, YELLOW, s * 2);
+      tube(HB, F, 0.036, s * 0.115 - 0.026, s * 0.115 + 0.026, YELLOW, s * 2);                // fork blade
+    });
+    disc(BB, 0.075, 8, -0.075, 0.075, [226, 180, 40], 1);
+    cur = 'sa';
+    tube(ST, [-0.44, 0.93], 0.028, -0.028, 0.028, STEEL, 0);
+    prism([[-0.74, 0.92], [-0.74, 0.99], [-0.44, 1.03], [-0.14, 0.985], [-0.14, 0.94], [-0.44, 0.9]], -0.115, 0.115, WHITE, 1);
+    cur = 'ba';
+    tube(HT, [0.53, 1.0], 0.034, -0.034, 0.034, STEEL, 0);
+    prism([[0.5, 0.97], [0.56, 0.97], [0.56, 1.03], [0.5, 1.03]], -0.3, 0.3, STEEL, 1);
+    tube([0.56, 1.0], [0.4, 1.035], 0.03, 0.27, 0.33, STEEL, 6); tube([0.4, 1.035], [0.2, 1.05], 0.046, 0.25, 0.35, WHITE, 7);       // swept-back bar and grip, near side
+    tube([0.56, 1.0], [0.4, 1.035], 0.03, -0.33, -0.27, STEEL, -6); tube([0.4, 1.035], [0.2, 1.05], 0.046, -0.35, -0.25, WHITE, -7); // far side
+    cur = 'ch';
+    disc(BB, 0.2, 12, 0.15, 0.185, STEEL, 3, -spin * 0.5); disc(R, 0.1, 10, 0.15, 0.185, STEEL, 3, -spin);
+    tube([BB[0], BB[1] + 0.185], [R[0], R[1] + 0.09], 0.02, 0.145, 0.19, [92, 112, 132], 3); tube([BB[0], BB[1] - 0.185], [R[0], R[1] - 0.09], 0.02, 0.145, 0.19, [92, 112, 132], 3);
+    cur = 'pe';
+    var ph = -spin * 0.5 + 0.6, cx = 0.27 * Math.cos(ph), cy = 0.27 * Math.sin(ph), pedal = function (x, y, z0, z1, l) { prism([[x - 0.1, y - 0.028], [x + 0.1, y - 0.028], [x + 0.1, y + 0.028], [x - 0.1, y + 0.028]], z0, z1, WHITE, l); };
+    tube(BB, [BB[0] + cx, BB[1] + cy], 0.03, 0.19, 0.23, STEEL, 4); pedal(BB[0] + cx, BB[1] + cy, 0.23, 0.38, 5);
+    tube(BB, [BB[0] - cx, BB[1] - cy], 0.03, -0.2, -0.16, STEEL, -3); pedal(BB[0] - cx, BB[1] - cy, -0.35, -0.2, -4);
+  }
+  function drawScene(p, t) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, CW, CH);
+    var e = ease(st(p, 0.03, 0.28)) * (1 - land(st(p, 0.68, 0.84)));              // how far apart the parts are
+    var lab = ease(st(p, 0.28, 0.36)) * (1 - ease(st(p, 0.64, 0.70)));
+    var fast = ease(st(p, 0.86, 0.95)), spin = t * 1.1 + fast * t * 6.5;
+    var s0 = view.s; view.s = s0 * (1 - 0.22 * clamp(e));
+    var ang = 0.5 * Math.sin(t * 1.15 + 0.5) + 0.25 * Math.sin(p * 9); ca = Math.cos(ang); sa = Math.sin(ang);
+    // speed lines behind the bike
+    if (fast > 0) for (var i = 0; i < 14; i++) {
+      var y = view.cy - 190 * view.k + ((i * 53) % 270) * view.k, len = 70 + (i * 37) % 110, x = CW + 100 - ((t * (520 + (i * 61) % 260) + i * 137) % (CW + 300));
+      ctx.globalAlpha = fast * (0.16 + (i % 3) * 0.1); ctx.strokeStyle = i % 4 === 0 ? '#ff6a1a' : '#f4ead2'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    var g = proj(rot([0, -0.66, 0]));        // soft shadow on the floor
+    ctx.save(); ctx.translate(g[0], g[1] + 10 * view.k + e * 46 * view.k); ctx.scale(1, 0.16); var sh = ctx.createRadialGradient(0, 0, 10, 0, 0, view.s * 2.1); sh.addColorStop(0, 'rgba(3,22,15,.75)'); sh.addColorStop(1, 'rgba(3,22,15,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, view.s * 2.1, 0, 6.2832); ctx.fill(); ctx.restore();
+    buildScene(spin);
+    var flash = {}, done = {}, n = 0;
+    for (var k in PARTS) { var c = PARTS[k].chk, x0 = 0.40 + c * 0.04, xx = st(p, x0, x0 + 0.07); flash[k] = Math.sin(Math.PI * xx); done[k] = p >= x0 + 0.03; }
+    scene.forEach(function (o) {
+      var off = PARTS[o.part].off; o.v = o.f.map(function (f) { return f.p.map(function (q) { return rot([q[0] + off[0] * e, q[1] + off[1] * e, q[2] + off[2] * e]); }); });
+      var all = []; o.v.forEach(function (f) { f.forEach(function (q) { all.push(q); }); }); o.c = centre(all);
+    });
+    scene.sort(function (a, b) { return a.layer - b.layer || a.c[2] - b.c[2]; });
+    scene.forEach(function (o) {
+      var fl = flash[o.part], col = [o.col[0] + (ORANGE[0] - o.col[0]) * fl, o.col[1] + (ORANGE[1] - o.col[1]) * fl, o.col[2] + (ORANGE[2] - o.col[2]) * fl];
+      o.v.forEach(function (v) {
+        var a = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], b = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]];
+        var nn = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.sqrt(nn[0] * nn[0] + nn[1] * nn[1] + nn[2] * nn[2]) || 1; nn = [nn[0] / l, nn[1] / l, nn[2] / l];
+        var fc = centre(v);
+        if (nn[0] * (fc[0] - o.c[0]) + nn[1] * (fc[1] - o.c[1]) + nn[2] * (fc[2] - o.c[2]) < 0) nn = [-nn[0], -nn[1], -nn[2]];   // point away from the solid's centre
+        if (nn[0] * -fc[0] + nn[1] * -fc[1] + nn[2] * (CAMD - fc[2]) <= 0) return;                                              // facing away from the camera
+        var kk = 0.66 + 0.4 * Math.max(0, nn[0] * LIGHT[0] + nn[1] * LIGHT[1] + nn[2] * LIGHT[2]), cs = shade(col, kk);
+        ctx.beginPath(); v.forEach(function (q, i) { var s = proj(q); if (i) ctx.lineTo(s[0], s[1]); else ctx.moveTo(s[0], s[1]); }); ctx.closePath();
+        ctx.fillStyle = cs; ctx.fill(); ctx.strokeStyle = cs; ctx.lineWidth = 0.8; ctx.stroke();
+      });
+    });
+    // labels with leader lines
+    if (lab > 0.01) {
+      ctx.font = 'italic 900 ' + (15 * view.k).toFixed(1) + 'px "DM Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (k in PARTS) {
+        var P = PARTS[k]; if (!P.label) continue;
+        var s = proj(rot([P.at[0] + P.off[0] * e, P.at[1] + P.off[1] * e, P.at[2] + P.off[2] * e])), lx = s[0] + P.d[0] * view.k, ly = s[1] + P.d[1] * view.k, txt = P.label + (done[k] ? ' ✓' : ''), w = ctx.measureText(txt).width + 22 * view.k, h = 26 * view.k;
+        ctx.globalAlpha = lab; ctx.strokeStyle = '#f4ead2'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(s[0], s[1]); ctx.lineTo(lx, ly); ctx.stroke();
+        ctx.fillStyle = '#f4ead2'; ctx.beginPath(); ctx.arc(s[0], s[1], 4, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = done[k] ? '#ff6a1a' : '#f4ead2'; ctx.beginPath(); ctx.roundRect(lx - w / 2, ly - h / 2, w, h, h / 2); ctx.fill();
+        ctx.fillStyle = done[k] ? '#fff' : '#0f3d2e'; ctx.fillText(txt, lx, ly + 1);
+      }
+      ctx.globalAlpha = 1;
+    }
+    view.s = s0;
+    var seen = {}; for (k in PARTS) if (done[k] && !seen[PARTS[k].chk]) { seen[PARTS[k].chk] = 1; n++; }
+    return n;
+  }
+
+  var rv = [].slice.call(document.querySelectorAll('.rv')), tops = [], SCROLL = 1250, heads = [$('#h0'), $('#h1'), $('#h2')], count = $('#count');
+  function topOf(el) { var y = 0; while (el && el !== document.body) { y += el.offsetTop; el = el.offsetParent; } return y; }
+  function measure() { tops = rv.map(topOf); CH = pin.offsetHeight; DPR = Math.min(2, window.devicePixelRatio || 1) < 2 && !FILM ? 1.5 : 2; cv.width = CW * DPR; cv.height = CH * DPR; cv.style.width = CW + 'px'; cv.style.height = CH + 'px'; }
+  function render(y, t) {
+    var p = clamp(y / SCROLL), n = drawScene(p, t);
+    var a = ease(st(p, 0.30, 0.36)), b = ease(st(p, 0.70, 0.76)), ops = [1 - a, a * (1 - b), b];
+    heads.forEach(function (h, i) { h.style.opacity = ops[i].toFixed(3); h.style.transform = 'translateY(' + ((1 - ops[i]) * (i === 0 ? -14 : 14)).toFixed(1) + 'px)'; });
+    var ready = p >= 0.86; count.className = ready ? 'on' : ''; count.textContent = ready ? 'Ready to ride ✓' : 'Parts checked ' + n + ' of 6';
+    for (var i = 0; i < rv.length; i++) { var k = ease((y + innerHeight * 0.9 - tops[i]) / 150); rv[i].style.opacity = k.toFixed(3); rv[i].style.transform = 'translateY(' + ((1 - k) * 30).toFixed(1) + 'px)'; }
+  }
+  measure(); addEventListener('resize', measure); paintBooked();
+  if (!FILM) { (function loop() { render(scrollY, performance.now() / 1000); requestAnimationFrame(loop); })(); return; }
+
+  // ---------- filming: result, prompt, paste into Claude, finished site ----------
+  var PROMPT = $('#prompt').textContent.trim();
+  var CAPS = [
+    [0.0, 4.0, 'How to make a <em>3D bike site</em> like this with AI'],
+    [4.0, 6.0, '1. <em>Copy</em> this prompt'],
+    [6.0, 8.0, '2. <em>Paste</em> it into Claude'],
+    [8.0, 9.3, 'Done. <em>One prompt.</em>'],
+    [9.3, 12.4, 'Scroll it. <em>The bike comes apart.</em>'],
+    [12.4, 16.7, 'Real page. <em>Real buttons.</em>'],
+    [16.7, 19.0, 'Full prompt in the <em>description</em><small>Follow for a new one daily</small>']
+  ];
+  var DUR = 19.0, T_COPY = 5.2, T_SEND = 6.9, T_ADD = 13.9, T_BACK = 7.95, SHEET_Y = 462;
+  var cap = $('#cap span'), sb = $('#sb i'), dot = $('#dot'), sheet = $('#sheet'), pc = $('#pc'), chat = $('#chat'), pcText = $('#pcText'), copyB = $('#copy'), chatText = $('#chatText'), work = $('#work'), prog = $('#prog');
+  pcText.textContent = PROMPT;
+  var H = $('#page').offsetHeight, MAX = H + 62 - innerHeight, yCards = topOf($('#repairs')) - 210, P = function (p) { return p * SCROLL / MAX; };
+  window.__film = { duration: DUR, keys: [[-0.5, 0], [0.6, P(0.30)], [1.7, P(0.58)], [2.5, P(0.85)], [3.4, P(1.0)], [7.9, P(1.0)], [7.92, 0], [8.3, 0], [9.5, P(0.33)], [10.7, P(0.62)], [11.6, P(0.86)], [12.4, P(1.04)], [13.2, yCards / MAX], [14.3, (yCards + 24) / MAX], [16.2, 1], [16.6, 1], [17.6, P(0.0)], [19.4, P(0.16)]] };
+  var first = true;
+  function tap(t, T, el, dx) { var d = t - (T - 0.5); if (d <= 0 || d >= 0.85) return 0; var r = el.getBoundingClientRect(), m = 1 - ease(d / 0.4), press = 1 - 0.28 * clamp(1 - Math.abs(t - T) / 0.14); dot.style.left = (r.left + r.width * (dx || 0.5) + m * 60).toFixed(1) + 'px'; dot.style.top = (r.top + r.height / 2 + 4 + m * 110).toFixed(1) + 'px'; dot.style.transform = 'scale(' + press.toFixed(3) + ')'; return clamp(d / 0.18) * clamp((0.85 - d) / 0.18); }
+  window.__frame = function (t, y) {
+    if (first) { measure(); first = false; }
+    window.scrollTo(0, y);
+    booked = {}; if (t >= T_ADD && t < 17.2) booked[0] = true; paintBooked();
+    // the sheet rises over the lower half; the bike stays on screen above it, a little smaller
+    var up = ease((t - 4.0) / 0.35), full = ease((t - 7.6) / 0.28), sy = t < T_BACK ? 960 + (SHEET_Y - 960) * up + (62 - SHEET_Y) * full : 62 + 898 * ease((t - T_BACK) / 0.3);
+    sheet.style.transform = 'translateY(' + sy.toFixed(1) + 'px)';
+    var camK = ease((t - 4.0) / 0.45) * (t < 7.91 ? 1 : 0); view.cy = 300 - 68 * camK; view.s = 146 - 38 * camK; view.k = 1 - 0.26 * camK;
+    render(y, t);
+    var a1 = 1 - ease((t - 5.85) / 0.15), a2 = ease((t - 6.0) / 0.15);
+    pc.style.opacity = a1.toFixed(3); pc.style.visibility = a1 > 0.001 ? 'visible' : 'hidden';
+    chat.style.opacity = a2.toFixed(3); chat.style.transform = 'translateY(' + (124 * full).toFixed(1) + 'px)'; chat.style.visibility = a2 > 0.001 ? 'visible' : 'hidden';
+    pcText.style.transform = 'translateY(' + (-ease((t - 4.35) / 1.1) * 250).toFixed(1) + 'px)';
+    copyB.className = t >= T_COPY ? 'on' : ''; copyB.textContent = t >= T_COPY ? 'Copied ✓' : 'Copy prompt';
+    var pasted = t >= 6.3, sent = t >= T_SEND;
+    chatText.className = pasted ? '' : 'ph'; chatText.textContent = pasted ? PROMPT.slice(0, 260) + '...' : 'Paste your prompt here';
+    $('#box').style.display = sent ? 'none' : 'block'; $('#bubble').style.display = sent ? 'block' : 'none'; $('#bubble').textContent = PROMPT.slice(0, 118) + '...';
+    work.style.display = $('#track').style.display = sent ? 'block' : 'none'; work.textContent = 'Building your site' + '...'.slice(0, 1 + Math.floor(((t - T_SEND) * 4) % 3));
+    prog.style.width = (sent ? ease((t - T_SEND) / 0.8) * 100 : 0).toFixed(1) + '%';
+    // caption
+    var txt = ''; for (var i = 0; i < CAPS.length; i++) if (t >= CAPS[i][0] && t < CAPS[i][1]) { txt = CAPS[i][2]; var a = i === 0 ? 1 : clamp((t - CAPS[i][0]) / 0.16); cap.style.opacity = a.toFixed(2); cap.style.transform = 'translateY(' + ((1 - a) * 10).toFixed(1) + 'px)'; }
+    if (cap.innerHTML !== txt) cap.innerHTML = txt;
+    // scrollbar
+    var th = 600 * innerHeight / (H + 62); sb.style.height = th.toFixed(1) + 'px'; sb.style.top = ((600 - th) * clamp(y / MAX)).toFixed(1) + 'px';
+    // taps
+    var op = Math.max(tap(t, T_COPY, copyB), tap(t, T_SEND, $('#send')), tap(t, T_ADD, btns[0], 0.5));
+    dot.style.opacity = op.toFixed(2);
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+Build a single-file website (one index.html, no libraries, no external images or fonts) for Spokewell Cycles, a made-up neighbourhood bike repair shop.
+
+Look: deep racing green page (#0f3d2e, with #0a2c21 for darker bands), cream text and cards (#f4ead2), signal orange (#ff6a1a) for highlights, a sunny yellow bike frame (#ffd23f), heavy italic sans-serif headings with a sporty slant, mobile-first at 540px wide.
+
+Centrepiece: a canvas pinned under the top bar for the first three screens of scrolling. Draw a chunky, solid, flat-shaded 3D bicycle (fat cream tyres, thick yellow frame tubes, filled shapes, not thin lines) using your own rotate-and-project maths and a painter's sort (no WebGL). It swings gently from side to side all the time so it clearly reads as 3D, and the wheels and pedals keep turning. Scroll position drives an exploded view, and scrolling back up plays it in reverse:
+1) the bike starts whole;
+2) it comes apart: the two wheels slide outwards, the saddle and the handlebars lift up, the chain and the pedals drop down, the frame stays in the middle;
+3) each part gets a small label with a thin leader line (Wheel, Frame, Saddle, Bars, Chain, Pedals), and the parts flash orange one after another as if being checked, each label gaining a tick;
+4) the parts snap back together with a small bounce;
+5) the wheels spin fast and speed lines streak past behind the bike.
+
+Under the bike, pinned with it, show one headline at a time that cross-fades as the scroll moves on: "We fix every part." / "Taken apart. Put right." / "Back on the road by Friday." Below the headline put a pill that counts "Parts checked 0 of 6" up to 6 as the parts flash, then turns orange and says "Ready to ride".
+
+Then normal sections: a sticky top bar with the logo, Repairs, Visit and a pill that counts bookings ("Booked 0"); "Repairs" with three cream cards (Tune-up $45, Puncture fix $15, Full service $120), each with a small drawn icon, one line of description and a Book button that turns orange, says Booked and raises the count in the top bar; a three-step row (Drop off, We fix, Ride away) with a one-line note each; two short customer reviews with stars; a made-up address, phone number and opening hours; a footer saying the shop is made up.
+
+Make sections fade and slide in as they scroll into view. No placeholder text anywhere.
