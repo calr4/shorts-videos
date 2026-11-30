@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clayhollow Pottery | Wheel classes for everyone</title>
+<style>
+  :root { --page:#f6efe3; --card:#fffaf1; --terra:#c8623a; --ochre:#d9a441; --indigo:#2b3a7a; --ink:#2e2a27; --sand:#eadcc6; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--ink); font-family: "Inter", "Helvetica Neue", Arial, sans-serif; overflow-x: hidden; }
+  h1, h2, h3, .logo, .price, .rev p { font-family: "Lora", Georgia, "Times New Roman", serif; font-weight: 700; }
+  body.film { padding-top: 62px; }
+  body.film::-webkit-scrollbar { display: none; }
+  #bar, #cap, #sb, #dot, #sheet { display: none; }
+  body.film #bar { display: flex; position: fixed; z-index: 90; top: 0; left: 0; right: 0; height: 62px; background: #dedad3; align-items: center; gap: 12px; padding: 0 16px; border-bottom: 1px solid #bdb6aa; }
+  #bar .nav { display: flex; gap: 12px; color: #7d766b; font-size: 26px; line-height: 1; }
+  #bar .url { flex: 1; height: 40px; border-radius: 20px; background: #fff; display: flex; align-items: center; gap: 9px; padding: 0 16px; font-size: 19px; color: #2a2623; font-weight: 500; box-shadow: inset 0 0 0 1px #cfc8bc; }
+  #bar .lock { width: 13px; height: 11px; background: #6a635a; border-radius: 3px; position: relative; margin-top: 5px; }
+  #bar .lock::before { content: ""; position: absolute; left: 2px; top: -8px; width: 9px; height: 10px; border: 2.5px solid #6a635a; border-bottom: 0; border-radius: 6px 6px 0 0; box-sizing: border-box; }
+  #bar .dots { color: #7d766b; font-size: 26px; }
+  body.film #cap { display: block; position: fixed; z-index: 95; left: 0; right: 0; top: 122px; text-align: center; pointer-events: none; }
+  #cap span { display: inline-block; max-width: 446px; background: #25211e; color: #fff8ea; font-weight: 800; font-size: 27px; line-height: 1.18; padding: 13px 22px 14px; border-radius: 18px; box-shadow: 0 10px 28px rgba(60,40,20,.35); }
+  #cap em { font-style: normal; color: #ffb648; }
+  #cap small { display: block; font-weight: 700; font-size: 19px; color: #9fd0ff; margin-top: 5px; }
+  body.film #sb { display: block; position: fixed; z-index: 85; right: 5px; top: 70px; width: 7px; height: 600px; border-radius: 4px; background: rgba(46,42,39,.08); }
+  #sb i { position: absolute; left: 0; width: 7px; border-radius: 4px; background: rgba(46,42,39,.45); }
+  body.film #dot { display: block; position: fixed; z-index: 99; width: 62px; height: 62px; margin: -31px 0 0 -31px; border-radius: 50%; background: rgba(255,255,255,.4); border: 3px solid #fff; box-shadow: 0 0 0 3px rgba(30,26,22,.7), 0 6px 18px rgba(0,0,0,.4); opacity: 0; pointer-events: none; }
+
+  /* film-only step sheet (prompt card, then chat box) */
+  body.film #sheet { display: block; position: fixed; z-index: 92; left: 0; right: 0; top: 0; height: 960px; background: #222c5e; border-radius: 28px 28px 0 0; box-shadow: 0 -14px 40px rgba(40,30,20,.4); }
+  #pc, #chat { position: absolute; left: 24px; right: 76px; top: 16px; }
+  #pc .hd { font-weight: 800; font-size: 13.5px; letter-spacing: 2.5px; color: #aab4e6; height: 26px; }
+  .pbox { position: relative; height: 172px; border-radius: 16px; background: #fffdf8; overflow: hidden; }
+  .pbox pre, #chatText { font-family: "DejaVu Sans Mono", monospace; font-size: 15px; line-height: 1.5; white-space: pre-wrap; color: #25211e; }
+  .pbox pre { position: absolute; left: 0; right: 0; top: 0; padding: 12px 16px; }
+  .pbox .fade { position: absolute; left: 0; right: 0; bottom: 0; height: 44px; background: linear-gradient(rgba(255,253,248,0), #fffdf8); }
+  #copy { margin: 13px auto 0; width: 250px; height: 54px; border-radius: 16px; background: var(--terra); color: #fff; font-weight: 800; font-size: 21px; text-align: center; line-height: 54px; }
+  #copy.on { background: #2f9d6a; }
+  #chat .who { height: 34px; display: flex; align-items: baseline; gap: 12px; }
+  #chat .who b { font-family: "Lora", Georgia, serif; font-weight: 700; font-size: 27px; color: #fff8ea; }
+  #chat .who span { color: #aab4e6; font-size: 16px; font-weight: 600; }
+  #box { position: relative; margin-top: 6px; height: 176px; border-radius: 18px; background: #fffdf8; padding: 12px 16px; overflow: hidden; }
+  #chatText.ph { color: #9a9288; font-family: "Inter", sans-serif; font-size: 17px; }
+  #send { position: absolute; right: 12px; bottom: 12px; width: 46px; height: 46px; border-radius: 14px; background: var(--terra); box-shadow: 0 0 0 5px #fffdf8; }
+  #send::after { content: ""; position: absolute; left: 15px; top: 13px; width: 13px; height: 13px; border-left: 4px solid #fff; border-top: 4px solid #fff; transform: rotate(45deg) translate(3px,3px); }
+  #bubble { display: none; margin: 8px 0 0 90px; background: #3a4686; border-radius: 18px 18px 6px 18px; padding: 11px 14px; font-family: "DejaVu Sans Mono", monospace; font-size: 14.5px; line-height: 1.45; color: #fff8ea; }
+  #work { display: none; margin-top: 20px; font-size: 21px; font-weight: 800; color: #fff8ea; }
+  #track { display: none; margin-top: 10px; height: 12px; border-radius: 6px; background: #3a4686; overflow: hidden; }
+  #track i { display: block; height: 100%; width: 0; background: #ffb648; border-radius: 6px; }
+
+  /* the site */
+  #page { max-width: 540px; margin: 0 auto; position: relative; }
+  .top { position: sticky; top: 0; z-index: 30; height: 50px; background: rgba(246,239,227,.97); display: flex; align-items: center; padding: 0 14px 0 16px; gap: 15px; border-bottom: 1.5px solid var(--sand); }
+  body.film .top { top: 62px; }
+  .logo { font-size: 22px; margin-right: auto; display: flex; align-items: center; gap: 8px; color: var(--ink); }
+  .logo i { width: 20px; height: 22px; background: var(--terra); border-radius: 5px 5px 10px 10px / 4px 4px 14px 14px; box-shadow: inset 0 6px 0 var(--indigo); }
+  .top a { color: var(--ink); text-decoration: none; font-size: 15px; font-weight: 600; }
+  .cta { background: var(--indigo); color: #fff !important; padding: 7px 8px 7px 14px; border-radius: 17px; font-size: 14.5px !important; display: flex; align-items: center; gap: 8px; }
+  .cta b { min-width: 22px; height: 22px; border-radius: 11px; background: #fff; color: var(--indigo); font-size: 13.5px; display: inline-flex; align-items: center; justify-content: center; }
+  .cta.on b { background: var(--ochre); color: var(--ink); }
+  .stage { position: relative; height: calc(100vh - 50px + 1500px); }
+  .pin { position: sticky; top: 50px; height: calc(100vh - 50px); overflow: hidden; background: radial-gradient(ellipse 360px 300px at 50% 300px, #fffaf0, #f6efe3 60%, #f1e6d4 100%); }
+  body.film .stage { height: 2348px; }
+  body.film .pin { top: 112px; height: 848px; }
+  #cv { position: absolute; left: 0; top: 0; display: block; }
+  .hero { position: absolute; left: 0; right: 0; top: 472px; text-align: center; padding: 0 20px; }
+  .sw { display: flex; justify-content: center; gap: 10px; }
+  .sw span { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 13px 0 9px; border-radius: 17px; background: #efe5d4; color: #a59b8c; font-size: 14.5px; font-weight: 700; box-shadow: inset 0 0 0 1.5px #e0d3bd; }
+  .sw i { width: 18px; height: 18px; border-radius: 50%; background: #cfc5b4; }
+  .sw span.on { background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .hl { position: relative; height: 92px; margin-top: 14px; }
+  .hero h1 { position: absolute; left: 0; right: 0; top: 0; font-size: 38px; line-height: 1.1; letter-spacing: -.5px; }
+  .hero h1 em { font-style: italic; color: var(--terra); }
+  .hint { color: #8b8073; font-size: 15px; font-weight: 600; }
+  section { padding: 36px 22px 14px; position: relative; }
+  .kick { color: var(--terra); font-size: 13.5px; font-weight: 800; letter-spacing: 2.5px; text-transform: uppercase; }
+  section h2 { font-size: 36px; line-height: 1.08; margin-top: 4px; letter-spacing: -.5px; }
+  .card { background: var(--card); border-radius: 22px; padding: 16px 18px; margin-top: 14px; box-shadow: inset 0 0 0 1.5px var(--sand), 0 8px 22px rgba(120,80,40,.1); }
+  .card .r1 { display: flex; gap: 14px; align-items: center; }
+  .card svg { flex: 0 0 64px; height: 64px; border-radius: 50%; background: #f3e2cf; }
+  .card h3 { font-size: 23px; line-height: 1.15; }
+  .card p { color: #6b6156; font-size: 15px; margin-top: 3px; line-height: 1.35; font-weight: 500; }
+  .card .r2 { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; padding-top: 12px; border-top: 1.5px dashed var(--sand); }
+  .price { font-size: 27px; color: var(--terra); }
+  .price small { font-family: "Inter", Arial, sans-serif; font-size: 13.5px; font-weight: 600; color: #8b8073; margin-left: 6px; }
+  .btn { background: var(--card); color: var(--indigo); font-family: inherit; font-weight: 800; font-size: 16px; padding: 10px 26px; border-radius: 22px; border: 2px solid var(--indigo); cursor: pointer; }
+  .btn.on { background: var(--indigo); color: #fff; }
+  section.band { background: #f0dfc9; margin-top: 26px; padding-bottom: 30px; }
+  .make { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .make div { background: var(--card); border-radius: 18px; padding: 12px 10px 14px; text-align: center; font-size: 13.5px; line-height: 1.35; color: #6b6156; font-weight: 500; }
+  .make svg { width: 76px; height: 76px; display: block; margin: 0 auto; }
+  .make b { display: block; font-family: "Lora", Georgia, serif; color: var(--ink); font-size: 19px; margin: 2px 0 2px; }
+  .rev { border-left: 5px solid var(--terra); padding: 4px 0 4px 16px; margin-top: 18px; }
+  .stars { color: var(--ochre); font-size: 19px; letter-spacing: 3px; }
+  .rev p { font-size: 20px; line-height: 1.35; margin-top: 2px; font-style: italic; font-weight: 500; }
+  .rev small { display: block; margin-top: 6px; color: #8b8073; font-weight: 700; font-size: 14px; }
+  section.visit { background: var(--indigo); color: #fff8ea; margin-top: 30px; padding-bottom: 30px; }
+  section.visit .kick { color: #ffb648; }
+  .info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .info div { background: rgba(255,248,234,.1); border-radius: 18px; padding: 14px 16px; font-size: 15.5px; line-height: 1.45; font-weight: 500; box-shadow: inset 0 0 0 1.5px rgba(255,248,234,.22); }
+  .info b { display: block; font-size: 12.5px; letter-spacing: 1.5px; text-transform: uppercase; color: #ffb648; margin-bottom: 4px; }
+  footer { padding: 22px 22px 40px; background: #212c5f; color: #b9c1ea; font-size: 14.5px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<script type="text/plain" id="prompt">Build a single-file website (one index.html, no libraries, no external images or fonts) for Clayhollow Pottery, a made-up pottery studio that sells wheel classes.
+
+Look: warm off-white page (#f6efe3) with paler cards (#fffaf1), terracotta (#c8623a), ochre (#d9a441) and deep indigo (#2b3a7a), charcoal text (#2e2a27), soft serif headings, mobile-first at 540px wide.
+
+Centrepiece: a canvas pinned under the top bar for the first three screens of scrolling. Draw a solid, chunky 3D pot on a turning potter's wheel: a shaded surface of revolution made of filled quads (not thin lines), using your own rotate-and-project maths and a painter's sort (no WebGL), seen from slightly above so the opening and the inside show. The wheel never stops turning; faint clay streaks on the pot and marks on the wheel head make the spin easy to see. Scroll position drives the making, and scrolling back up plays it in reverse:
+1) a low lump of bare clay, wobbling a little off-centre;
+2) it opens and rises into a bowl;
+3) it is pulled up into a tall vase with a round belly, a narrow neck and a flared lip;
+4) two finger grooves ripple up its side and a few flecks of clay spin off;
+5) glaze: chalky indigo pours down from the rim in uneven drips, then an ochre band wraps round the belly and the lip turns white;
+6) the kiln: the vase flashes glowing orange, then settles deep-coloured and glossy with a bright highlight;
+7) two smaller finished pots pop up beside it with a small bounce.
+The clay stays bare terracotta until step 5.
+
+Pinned with the vase: a row of three round glaze swatches under it (Indigo, Ochre, White) that are grey until step 5 and then fill with colour one by one; and one headline at a time that cross-fades as the scroll moves on: "Start with a lump of clay." / "Shape it on the wheel." / "Glaze it. Fire it. Take it home."
+
+Then normal sections: a sticky top bar with the logo, Classes, Visit and an indigo "Book a class" button with a counter; "Classes" with three cards (Taster evening $35, Six-week wheel course $180, Kids' Saturday $20), each with a small drawn icon, one line of description and a Book button that turns indigo, says Booked and raises the counter in the top bar; a "What you'll make" row of three small drawn pots (Mug, Bowl, Bud vase) with a line each; two short reviews with stars; a made-up address, phone number and opening hours; a footer saying the studio is made up.
+
+Make sections fade and slide in as they scroll into view. No placeholder text anywhere.</script>
+
+<div id="bar"><div class="nav"><span>&#8249;</span><span>&#8250;</span></div><div class="url"><i class="lock"></i>clayhollowpottery.example</div><div class="dots">&#8943;</div></div>
+<div id="cap"><span></span></div>
+<div id="sb"><i></i></div>
+<div id="dot"></div>
+<div id="sheet">
+  <div id="pc"><div class="hd">THE PROMPT</div><div class="pbox"><pre id="pcText"></pre><div class="fade"></div></div><div id="copy">Copy prompt</div></div>
+  <div id="chat"><div class="who"><b>Claude</b><span>What should we build?</span></div><div id="box"><span id="chatText" class="ph"></span><i id="send"></i></div><div id="bubble"></div><div id="work"></div><div id="track"><i id="prog"></i></div></div>
+</div>
+
+<div id="page">
+  <nav class="top"><div class="logo"><i></i>Clayhollow</div><a href="#classes">Classes</a><a href="#visit">Visit</a><a href="#classes" class="cta" id="cta">Book a class <b id="booked">0</b></a></nav>
+  <div class="stage" id="stage">
+    <div class="pin" id="pin">
+      <canvas id="cv"></canvas>
+      <div class="hero">
+        <div class="sw"><span id="sw0"><i></i>Indigo</span><span id="sw1"><i></i>Ochre</span><span id="sw2"><i></i>White</span></div>
+        <div class="hl">
+          <h1 id="h0">Start with<br><em>a lump of clay.</em></h1>
+          <h1 id="h1">Shape it<br><em>on the wheel.</em></h1>
+          <h1 id="h2">Glaze it. Fire it.<br><em>Take it home.</em></h1>
+        </div>
+        <div class="hint">Scroll to throw the pot</div>
+      </div>
+    </div>
+  </div>
+  <section id="classes">
+    <div class="kick rv">Classes</div><h2 class="rv">Get your hands muddy</h2>
+    <div id="cards"></div>
+  </section>
+  <section class="band">
+    <div class="kick rv">What you'll make</div><h2 class="rv">Yours to keep</h2>
+    <div class="make rv">
+      <div><svg viewBox="0 0 76 76"><path d="M18 22h34v30a10 10 0 0 1-10 10H28a10 10 0 0 1-10-10z" fill="#2b3a7a"/><path d="M52 28h6a8 8 0 0 1 0 18h-6v-6h5a2.5 2.5 0 0 0 0-6h-5z" fill="#2b3a7a"/><rect x="18" y="22" width="34" height="7" fill="#fffaf1"/><rect x="18" y="52" width="34" height="0" fill="none"/><path d="M18 50h34v2a10 10 0 0 1-10 10H28a10 10 0 0 1-10-10z" fill="#c8623a"/></svg><b>Mug</b>For your morning tea.</div>
+      <div><svg viewBox="0 0 76 76"><path d="M10 30h56c0 18-12 30-28 30S10 48 10 30z" fill="#d9a441"/><rect x="10" y="27" width="56" height="7" rx="3.5" fill="#fffaf1"/><rect x="28" y="58" width="20" height="6" rx="2" fill="#c8623a"/></svg><b>Bowl</b>Soup, noodles, keys.</div>
+      <div><svg viewBox="0 0 76 76"><path d="M33 12h10v12c10 6 15 14 15 24 0 10-9 16-20 16s-20-6-20-16c0-10 5-18 15-24z" fill="#c8623a"/><path d="M33 12h10v12c6 3.5 10 8 12.5 13H20.500c2.500-5 6.500-9.500 12.500-13z" fill="#2b3a7a"/><rect x="30" y="9" width="16" height="6" rx="3" fill="#fffaf1"/></svg><b>Bud vase</b>One stem is plenty.</div>
+    </div>
+  </section>
+  <section>
+    <div class="kick rv">Reviews</div><h2 class="rv">Potters say</h2>
+    <div class="rev rv"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>My first bowl was wonky and I have never been prouder of anything.</p><small>Isolde, taster evening</small></div>
+    <div class="rev rv"><div class="stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p>Six weeks in and the whole family drinks from mugs I made.</p><small>Caspian, wheel course</small></div>
+  </section>
+  <section class="visit" id="visit">
+    <div class="kick rv">Visit</div><h2 class="rv">Find the studio</h2>
+    <div class="info rv"><div><b>Studio</b>12 Kilnside Row<br>Potters Vale</div><div><b>Open</b>Wednesday to Sunday<br>10 am to 8 pm<br>555 0142</div></div>
+  </section>
+  <footer>Clayhollow Pottery is a made-up studio. This demo site was built by AI.</footer>
+</div>
+
+<script>
+(function () {
+  var FILM = /[?&]film=1/.test(location.search);
+  if (FILM) document.body.className = 'film';
+  var $ = function (s) { return document.querySelector(s); };
+  var clamp = function (x) { return Math.max(0, Math.min(1, x)); };
+  var ease = function (x) { x = clamp(x); return x * x * (3 - 2 * x); };
+  var st = function (p, a, b) { return clamp((p - a) / (b - a)); };
+  var bounce = function (x) { x = clamp(x); return x < 0.6 ? (x / 0.6) * (x / 0.6) * 1.12 : 1 + 0.12 * Math.cos(Math.PI * (x - 0.6) / 0.8) * (1 - (x - 0.6) / 0.4); };
+  var mix = function (a, b, k) { return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
+  var TAU = 6.28318;
+
+  // ---- class cards with working Book buttons ----
+  var ICONS = [
+    '<path d="M32 12c7 9 12 16 12 23a12 12 0 0 1-24 0c0-7 5-14 12-23z" fill="#c8623a"/><circle cx="32" cy="50" r="3" fill="#2b3a7a"/><path d="M14 52h36" stroke="#2b3a7a" stroke-width="4" stroke-linecap="round"/>',
+    '<ellipse cx="32" cy="46" rx="20" ry="6" fill="#2b3a7a"/><path d="M22 44c0-12 2-14 2-22h16c0 8 2 10 2 22z" fill="#c8623a"/><rect x="22" y="19" width="20" height="5" rx="2.5" fill="#d9a441"/>',
+    '<circle cx="24" cy="26" r="9" fill="#d9a441"/><circle cx="42" cy="30" r="7" fill="#c8623a"/><path d="M12 50c2-9 8-12 12-12s10 3 12 12z" fill="#2b3a7a"/><path d="M34 50c1-6 5-9 8-9s7 3 8 9z" fill="#2b3a7a"/>'
+  ];
+  var classes = [['Taster evening', '$35', 'one night', 'Two hours, one pot, zero experience needed.'], ['Six-week wheel course', '$180', 'six sessions', 'Learn to centre, pull, trim and glaze.'], ['Kids’ Saturday', '$20', 'ages 6 to 12', 'Messy, loud and they keep what they make.']];
+  var booked = {}, cards = $('#cards');
+  classes.forEach(function (c, i) {
+    var d = document.createElement('div'); d.className = 'card rv';
+    d.innerHTML = '<div class="r1"><svg viewBox="0 0 64 64">' + ICONS[i] + '</svg><div><h3>' + c[0] + '</h3><p>' + c[3] + '</p></div></div><div class="r2"><div class="price">' + c[1] + '<small>' + c[2] + '</small></div><button class="btn">Book</button></div>';
+    cards.appendChild(d);
+  });
+  var btns = [].slice.call(document.querySelectorAll('.btn'));
+  function paintBooked() { var n = 0; btns.forEach(function (b, i) { var on = !!booked[i]; if (on) n++; b.className = 'btn' + (on ? ' on' : ''); b.textContent = on ? 'Booked ✓' : 'Book'; }); $('#booked').textContent = n; $('#cta').className = 'cta' + (n ? ' on' : ''); }
+  btns.forEach(function (b, i) { b.addEventListener('click', function () { booked[i] = !booked[i]; paintBooked(); }); });
+
+  // ---- solid 3D pot on a turning wheel: surfaces of revolution, own rotate-and-project maths, painter's sort ----
+  var cv = $('#cv'), ctx = cv.getContext('2d'), pin = $('#pin'), CW = 540, CH = 848, DPR = 2;
+  var view = { cy: 404, s: 150, k: 1 };                // where the wheel head sits in the canvas, and the scale
+  var CAMD = 8, TILT = 0.33, ct = Math.cos(TILT), sn = Math.sin(TILT);
+  var norm = function (v) { var l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  var LIGHT = norm([-0.5, 0.62, 0.6]), HALF = norm([LIGHT[0], LIGHT[1], LIGHT[2] + 1]);
+  function rot(p) { return [p[0], p[1] * ct - p[2] * sn, p[1] * sn + p[2] * ct]; }
+  function proj(v) { var k = CAMD / (CAMD - v[2]); return [CW / 2 + v[0] * view.s * k, view.cy - v[1] * view.s * k]; }
+  function rgb(c, k, w) { return 'rgb(' + Math.round(Math.min(255, c[0] * k + w)) + ',' + Math.round(Math.min(255, c[1] * k + w)) + ',' + Math.round(Math.min(255, c[2] * k + w)) + ')'; }
+
+  // spin a profile [{r, y, u, inner}] round the y axis and draw its camera-facing quads, far ones first
+  function revolve(prof, o) {
+    var NS = o.ns || 44, n = prof.length, V = [], Q = [], i, j, sc = o.sc || 1, ox = o.x || 0, oy = o.y || 0, oz = o.z || 0;
+    for (i = 0; i < n; i++) {
+      V[i] = []; var q = prof[i], wx = (o.wob || 0) * (q.u || 0);
+      for (j = 0; j <= NS; j++) {
+        var a = j / NS * TAU + o.spin, r = q.r > 0.0005 ? Math.max(0, q.r + (o.rmod && !q.inner ? o.rmod(q.u, j % NS) : 0)) : 0;
+        V[i][j] = rot([ox + (r * Math.cos(a) + wx * Math.cos(o.spin)) * sc, oy + q.y * sc, oz + (r * Math.sin(a) + wx * Math.sin(o.spin)) * sc]);
+      }
+    }
+    for (i = 0; i < n - 1; i++) {
+      var dr = prof[i + 1].r - prof[i].r, dy = prof[i + 1].y - prof[i].y, l = Math.sqrt(dr * dr + dy * dy);
+      if (l < 1e-5) continue;
+      var nr = dy / l, ny = -dr / l;
+      for (j = 0; j < NS; j++) {
+        var am = (j + 0.5) / NS * TAU + o.spin, N = rot([nr * Math.cos(am), ny, nr * Math.sin(am)]);
+        var v = [V[i][j], V[i][j + 1], V[i + 1][j + 1], V[i + 1][j]];
+        var c = [(v[0][0] + v[1][0] + v[2][0] + v[3][0]) / 4, (v[0][1] + v[1][1] + v[2][1] + v[3][1]) / 4, (v[0][2] + v[1][2] + v[2][2] + v[3][2]) / 4];
+        if (N[0] * -c[0] + N[1] * -c[1] + N[2] * (CAMD - c[2]) <= 0) continue;          // facing away
+        Q.push({ v: v, z: c[2], n: N, i: i, j: j, u: (prof[i].u + prof[i + 1].u) / 2, inner: !!(prof[i].inner && prof[i + 1].inner) });
+      }
+    }
+    Q.sort(function (a, b) { return a.z - b.z; });
+    for (i = 0; i < Q.length; i++) {
+      var f = Q[i], m = o.col(f.u, f.j, f.i, f.inner), d = Math.max(0, f.n[0] * LIGHT[0] + f.n[1] * LIGHT[1] + f.n[2] * LIGHT[2]);
+      var sp = m.g > 0 ? m.g * Math.pow(Math.max(0, f.n[0] * HALF[0] + f.n[1] * HALF[1] + f.n[2] * HALF[2]), 26) * 190 : 0;
+      var cs = rgb(m.c, (f.inner ? 0.5 : 0.6) + 0.5 * d, sp);
+      var s0 = proj(f.v[0]), s1 = proj(f.v[1]), s2 = proj(f.v[2]), s3 = proj(f.v[3]);
+      ctx.beginPath(); ctx.moveTo(s0[0], s0[1]); ctx.lineTo(s1[0], s1[1]); ctx.lineTo(s2[0], s2[1]); ctx.lineTo(s3[0], s3[1]); ctx.closePath();
+      ctx.fillStyle = cs; ctx.fill(); ctx.strokeStyle = cs; ctx.lineWidth = 0.9; ctx.stroke();
+    }
+  }
+  // a hollow, thick-walled pot: up the outside, over the rim, down the inside
+  function solid(rf, H, NR, th) {
+    var p = [{ r: 0, y: 0, u: 0 }], i, u, floor = Math.min(0.09, H * 0.3);
+    for (i = 0; i <= NR; i++) { u = i / NR; p.push({ r: rf(u), y: u * H, u: u }); }
+    for (i = NR; i >= 0; i--) { u = i / NR; if (u * H <= floor) break; p.push({ r: Math.max(0, rf(u) - th), y: u * H, u: u, inner: true }); }
+    p.push({ r: Math.max(0, rf(floor / H) - th), y: floor, u: floor / H, inner: true }); p.push({ r: 0, y: floor, u: floor / H, inner: true });
+    return p;
+  }
+  function curve(pts, u) {            // smooth curve through control points [u, r]
+    var i = 0; while (i < pts.length - 2 && u > pts[i + 1][0]) i++;
+    var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)], x = clamp((u - p1[0]) / (p2[0] - p1[0]));
+    var m1 = (p2[1] - p0[1]) / (p2[0] - p0[0]) * (p2[0] - p1[0]), m2 = (p3[1] - p1[1]) / (p3[0] - p1[0]) * (p2[0] - p1[0]), x2 = x * x, x3 = x2 * x;
+    return (2 * x3 - 3 * x2 + 1) * p1[1] + (x3 - 2 * x2 + x) * m1 + (-2 * x3 + 3 * x2) * p2[1] + (x3 - x2) * m2;
+  }
+  var VASE = [[0, 0.37], [0.16, 0.54], [0.34, 0.63], [0.56, 0.47], [0.78, 0.22], [0.9, 0.215], [1, 0.33]];
+  var lumpR = function (u) { return 0.8 * Math.sqrt(Math.max(0, 1 - Math.pow(u, 2.4))) + 0.02; };
+  var bowlR = function (u) { return 0.36 + 0.5 * Math.pow(u, 0.6); };
+  var vaseR = function (u) { return curve(VASE, u); };
+  var CLAY = [206, 108, 68], WET = [184, 104, 74], RAW_I = [134, 146, 200], FIRED_I = [40, 56, 132], RAW_O = [226, 204, 150], FIRED_O = [222, 160, 44], RAW_W = [232, 226, 214], FIRED_W = [252, 248, 238], HOT = [255, 170, 70];
+  var hash = function (j) { var x = Math.sin(j * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
+
+  function drawScene(p, t) {
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, CW, CH);
+    var a = ease(st(p, 0.02, 0.16)), b = ease(st(p, 0.17, 0.42)), g = st(p, 0.44, 0.60), gA = Math.sin(Math.PI * g);
+    var pour = ease(st(p, 0.62, 0.76)), wrap = st(p, 0.74, 0.84), lip = st(p, 0.81, 0.85), fl = Math.sin(Math.PI * st(p, 0.85, 0.94)), fired = ease(st(p, 0.89, 0.94)), pop = st(p, 0.93, 1.0);
+    var spin = t * 2.6, H = 0.5 + 0.12 * a + 1.0 * b, k = view.k;
+    var rf = function (u) { var r = lumpR(u) * (1 - a) + bowlR(u) * a; return r * (1 - b) + vaseR(u) * b; };
+    var wheelC = proj(rot([0, -0.14, 0]));
+    // soft shadow under the wheel
+    ctx.save(); ctx.translate(wheelC[0], wheelC[1] + 4 * k); ctx.scale(1, 0.34); var sh = ctx.createRadialGradient(0, 0, 20, 0, 0, view.s * 1.5); sh.addColorStop(0, 'rgba(110,70,40,.42)'); sh.addColorStop(0.75, 'rgba(110,70,40,.12)'); sh.addColorStop(1, 'rgba(110,70,40,0)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(0, 0, view.s * 1.5, 0, TAU); ctx.fill(); ctx.restore();
+    // kiln glow behind the vase
+    if (fl > 0.01) { var gc = proj(rot([0, H * 0.5, 0])), gg = ctx.createRadialGradient(gc[0], gc[1], 10, gc[0], gc[1], view.s * 2.1); gg.addColorStop(0, 'rgba(255,150,40,' + (0.85 * fl).toFixed(3) + ')'); gg.addColorStop(0.5, 'rgba(255,120,30,' + (0.35 * fl).toFixed(3) + ')'); gg.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = gg; ctx.fillRect(0, 0, CW, CH); }
+    // wheel head: a steel disc with clay smears that show the spin
+    revolve([{ r: 0, y: -0.14, u: 0 }, { r: 0.98, y: -0.14, u: 0 }, { r: 0.98, y: 0, u: 0 }, { r: 0.74, y: 0, u: 1 }, { r: 0.5, y: 0, u: 2 }, { r: 0.25, y: 0, u: 3 }, { r: 0, y: 0, u: 4 }], { spin: spin, ns: 40, col: function (u, j, i) {
+      if (i < 2) return { c: j % 10 < 1 ? [120, 112, 104] : [150, 142, 132], g: 0 };
+      var smear = (j % 20 < 3) || ((j + 11) % 20 < 2 && i > 2); return { c: smear ? [196, 128, 96] : (i % 2 ? [201, 194, 182] : [188, 181, 169]), g: 0.25 };
+    } });
+    // two smaller finished pots that pop up at the end
+    if (pop > 0) {
+      var s1 = bounce(st(pop, 0.0, 0.6)), s2 = bounce(st(pop, 0.3, 0.95));
+      [[-1.32, 0.2, s1, 0], [1.3, 0.2, s2, 1]].forEach(function (d) {
+        if (d[2] <= 0) return;
+        var gp = proj(rot([d[0], -0.14, d[1]])); ctx.save(); ctx.translate(gp[0], gp[1] + 2); ctx.scale(1, 0.34); ctx.fillStyle = 'rgba(110,70,40,.28)'; ctx.beginPath(); ctx.arc(0, 0, view.s * 0.36 * d[2], 0, TAU); ctx.fill(); ctx.restore();
+        if (d[3] === 0) revolve(solid(function (u) { return 0.14 + 0.2 * Math.pow(u, 0.55); }, 0.36, 10, 0.03), { spin: t * 0.7, ns: 28, x: d[0], y: -0.14, z: d[1], sc: d[2], col: function (u, j, i, inn) { return { c: u > 0.9 ? FIRED_W : (inn ? [200, 140, 40] : (u < 0.16 ? CLAY : FIRED_O)), g: 0.9 }; } });
+        else revolve(solid(function (u) { return curve([[0, 0.17], [0.3, 0.27], [0.62, 0.2], [0.85, 0.1], [1, 0.14]], u); }, 0.62, 14, 0.03), { spin: -t * 0.7, ns: 28, x: d[0], y: -0.14, z: d[1], sc: d[2], col: function (u, j, i, inn) { return { c: u > 0.93 ? FIRED_W : (u < 0.14 ? CLAY : (u > 0.42 && u < 0.52 ? FIRED_O : FIRED_I)), g: 0.9 }; } });
+      });
+    }
+    // the pot itself
+    var drips = [], j; for (j = 0; j < 60; j++) { var aj = j / 60 * TAU; drips[j] = 0.38 + 0.1 * Math.sin(3 * aj + 0.4) + 0.07 * Math.sin(5 * aj + 2.1) + 0.035 * Math.sin(11 * aj); }
+    var base = mix(WET, CLAY, b);
+    revolve(solid(rf, H, 46, 0.055), {
+      spin: spin, ns: 60, wob: 0.09 * (1 - a) + 0.02 * (1 - b),
+      rmod: function (u, j) { if (gA <= 0) return 0; var d = 0, s; for (s = 0; s < 2; s++) { var uc = g * 1.25 - s * 0.2 + 0.05 * j / 60, x = (u - uc) / 0.04; d -= 0.05 * Math.exp(-x * x); } return d * gA; },
+      col: function (u, j, i, inn) {
+        var streak = 0.93 + 0.1 * hash(j) + 0.05 * Math.sin(i * 0.9 + j * 0.6), c = [base[0] * streak, base[1] * streak, base[2] * streak], gl = 0.12;
+        if (inn) c = [c[0] * (0.62 + 0.3 * u), c[1] * (0.62 + 0.3 * u), c[2] * (0.62 + 0.3 * u)];
+        // soft-edged glaze areas, so drips and bands do not look stepped
+        var kI = pour > 0 ? clamp((u - (1 - pour * drips[j])) / 0.035 + 0.5) : 0, kO = clamp((u - 0.25) / 0.02) * clamp((0.38 - u) / 0.02) * clamp((wrap - j / 60) * 30), kW = lip * clamp((u - 0.945) / 0.02);
+        if (inn && pour > 0.15) kI = 1;
+        var gi = mix(RAW_I, FIRED_I, fired); if (inn) gi = [gi[0] * 0.75, gi[1] * 0.75, gi[2] * 0.75];
+        c = mix(c, mix(RAW_O, FIRED_O, fired), kO); c = mix(c, gi, kI); c = mix(c, mix(RAW_W, FIRED_W, fired), kW);
+        gl = 0.12 + (0.03 + 0.85 * fired) * Math.max(kI, kO, kW);
+        if (fl > 0) c = mix(c, HOT, fl * 0.88);
+        return { c: c, g: gl };
+      }
+    });
+    // flecks of clay spinning off while the grooves ripple up
+    if (gA > 0.02) for (j = 0; j < 9; j++) {
+      var ph = (t * 1.5 + j * 0.37) % 1, an = j * 2.4 + spin * 0.8, rd = 0.5 + ph * 1.0, fy = H * (0.25 + 0.5 * hash(j + 5)) + 0.25 * ph - 1.1 * ph * ph, fp = proj(rot([rd * Math.cos(an), fy, rd * Math.sin(an)]));
+      ctx.globalAlpha = gA * (1 - ph); ctx.fillStyle = '#b8603c'; ctx.beginPath(); ctx.arc(fp[0], fp[1], (5.5 - 3 * ph) * k, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    // a glint on the fired glaze
+    if (fired > 0.6) { var gl2 = proj(rot([-0.3, H * 0.62, 0.42])), tw = (fired - 0.6) / 0.4 * (0.75 + 0.25 * Math.sin(t * 6)), R = 15 * k * tw; ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.moveTo(gl2[0], gl2[1] - R); ctx.quadraticCurveTo(gl2[0], gl2[1], gl2[0] + R, gl2[1]); ctx.quadraticCurveTo(gl2[0], gl2[1], gl2[0], gl2[1] + R); ctx.quadraticCurveTo(gl2[0], gl2[1], gl2[0] - R, gl2[1]); ctx.quadraticCurveTo(gl2[0], gl2[1], gl2[0], gl2[1] - R); ctx.fill(); }
+    return { sw: [p >= 0.64, p >= 0.76, p >= 0.83] };
+  }
+
+  var rv = [].slice.call(document.querySelectorAll('.rv')), tops = [], SCROLL = 1500, heads = [$('#h0'), $('#h1'), $('#h2')], sws = [$('#sw0'), $('#sw1'), $('#sw2')], SWC = ['#2b3a7a', '#d9a441', '#ffffff'];
+  function topOf(el) { var y = 0; while (el && el !== document.body) { y += el.offsetTop; el = el.offsetParent; } return y; }
+  function measure() { tops = rv.map(topOf); CH = pin.offsetHeight; DPR = Math.min(2, window.devicePixelRatio || 1) < 2 && !FILM ? 1.5 : 2; cv.width = CW * DPR; cv.height = CH * DPR; cv.style.width = CW + 'px'; cv.style.height = CH + 'px'; }
+  function render(y, t) {
+    var p = clamp(y / SCROLL), s = drawScene(p, t);
+    var a = ease(st(p, 0.14, 0.2)), b = ease(st(p, 0.6, 0.66)), ops = [1 - a, a * (1 - b), b];
+    heads.forEach(function (h, i) { h.style.opacity = ops[i].toFixed(3); h.style.transform = 'translateY(' + ((1 - ops[i]) * (i === 0 ? -14 : 14)).toFixed(1) + 'px)'; });
+    sws.forEach(function (el, i) { el.className = s.sw[i] ? 'on' : ''; el.firstChild.style.background = s.sw[i] ? SWC[i] : ''; el.firstChild.style.boxShadow = s.sw[i] && i === 2 ? 'inset 0 0 0 1.5px #2e2a27' : ''; });
+    for (var i = 0; i < rv.length; i++) { var k = ease((y + innerHeight * 0.9 - tops[i]) / 150); rv[i].style.opacity = k.toFixed(3); rv[i].style.transform = 'translateY(' + ((1 - k) * 30).toFixed(1) + 'px)'; }
+  }
+  measure(); addEventListener('resize', measure); paintBooked();
+  if (!FILM) { (function loop() { render(scrollY, performance.now() / 1000); requestAnimationFrame(loop); })(); return; }
+
+  // ---------- filming: result, prompt, paste into Claude, finished site ----------
+  var PROMPT = $('#prompt').textContent.trim();
+  var CAPS = [
+    [0.0, 2.5, 'How to make a <em>3D pottery site</em> like this with AI'],
+    [2.5, 4.0, 'How to make a <em>3D pottery site</em> like this with AI<small>Wait for the glaze.</small>'],
+    [4.0, 6.0, '1. <em>Copy</em> this prompt'],
+    [6.0, 8.0, '2. <em>Paste</em> it into Claude'],
+    [8.0, 9.4, 'Done. <em>One prompt.</em>'],
+    [9.4, 13.7, 'Scroll. <em>Here comes the glaze.</em>'],
+    [13.7, 16.9, 'Real page. <em>Real buttons.</em>'],
+    [16.9, 19.0, 'Full prompt in the <em>description</em><small>Follow for a new one daily</small>']
+  ];
+  var DUR = 19.0, T_COPY = 5.2, T_SEND = 6.9, T_ADD = 15.0, T_BACK = 7.95, SHEET_Y = 462;
+  var cap = $('#cap span'), sb = $('#sb i'), dot = $('#dot'), sheet = $('#sheet'), pc = $('#pc'), chat = $('#chat'), pcText = $('#pcText'), copyB = $('#copy'), chatText = $('#chatText'), work = $('#work'), prog = $('#prog');
+  pcText.textContent = PROMPT;
+  var H = $('#page').offsetHeight, MAX = H + 62 - innerHeight, yCards = topOf($('#classes')) - 215, P = function (p) { return p * SCROLL / MAX; };
+  window.__film = { duration: DUR, keys: [[-0.6, 0], [0.9, P(0.17)], [2.0, P(0.42)], [3.3, P(0.60)], [7.9, P(0.60)], [7.92, 0], [8.25, 0], [9.2, P(0.20)], [10.2, P(0.44)], [10.9, P(0.61)], [12.3, P(0.84)], [13.1, P(0.95)], [13.7, P(1.0)], [14.5, yCards / MAX], [15.3, (yCards + 20) / MAX], [16.7, 1], [16.9, 1], [17.8, P(1.0)], [19.4, P(0.985)]] };
+  var first = true, sendR = null;
+  function tap(t, T, el, dx) { var d = t - (T - 0.5); if (d <= 0 || d >= 0.85) return 0; var r = el.getBoundingClientRect(); if (el.id === 'send') { if (r.width) sendR = r; else r = sendR; } var m = 1 - ease(d / 0.4), press = 1 - 0.28 * clamp(1 - Math.abs(t - T) / 0.14); dot.style.left = (r.left + r.width * (dx || 0.5) + m * 60).toFixed(1) + 'px'; dot.style.top = (r.top + r.height / 2 + 4 + m * 110).toFixed(1) + 'px'; dot.style.transform = 'scale(' + press.toFixed(3) + ')'; return clamp(d / 0.18) * clamp((0.85 - d) / 0.18); }
+  window.__frame = function (t, y) {
+    if (first) { measure(); first = false; }
+    window.scrollTo(0, y);
+    booked = {}; if (t >= T_ADD) booked[0] = true; paintBooked();
+    // the sheet rises over the lower half; the pot stays on screen above it, a little smaller
+    var up = ease((t - 4.0) / 0.35), full = ease((t - 7.6) / 0.28), sy = t < T_BACK ? 960 + (SHEET_Y - 960) * up + (62 - SHEET_Y) * full : 62 + 898 * ease((t - T_BACK) / 0.3);
+    sheet.style.transform = 'translateY(' + sy.toFixed(1) + 'px)'; sheet.style.visibility = sy > 957 ? 'hidden' : 'visible';
+    var camK = ease((t - 4.0) / 0.45) * (t < 7.91 ? 1 : 0); view.cy = 404 - 108 * camK; view.s = 150 - 42 * camK; view.k = 1 - 0.28 * camK;
+    render(y, t);
+    var a1 = 1 - ease((t - 5.85) / 0.15), a2 = ease((t - 6.0) / 0.15);
+    pc.style.opacity = a1.toFixed(3); pc.style.visibility = a1 > 0.001 ? 'visible' : 'hidden';
+    chat.style.opacity = a2.toFixed(3); chat.style.transform = 'translateY(' + (124 * full).toFixed(1) + 'px)'; chat.style.visibility = a2 > 0.001 ? 'visible' : 'hidden';
+    pcText.style.transform = 'translateY(' + (-ease((t - 4.35) / 1.1) * 250).toFixed(1) + 'px)';
+    copyB.className = t >= T_COPY ? 'on' : ''; copyB.textContent = t >= T_COPY ? 'Copied ✓' : 'Copy prompt';
+    var pasted = t >= 6.3, sent = t >= T_SEND;
+    chatText.className = pasted ? '' : 'ph'; chatText.textContent = pasted ? PROMPT.slice(0, 260) + '...' : 'Paste your prompt here';
+    $('#box').style.display = sent ? 'none' : 'block'; $('#bubble').style.display = sent ? 'block' : 'none'; $('#bubble').textContent = PROMPT.slice(0, 118) + '...';
+    work.style.display = $('#track').style.display = sent ? 'block' : 'none'; work.textContent = 'Building your site' + '...'.slice(0, 1 + Math.floor(((t - T_SEND) * 4) % 3));
+    prog.style.width = (sent ? ease((t - T_SEND) / 0.8) * 100 : 0).toFixed(1) + '%';
+    // caption
+    var txt = ''; for (var i = 0; i < CAPS.length; i++) if (t >= CAPS[i][0] && t < CAPS[i][1]) { txt = CAPS[i][2]; var a = i < 2 ? 1 : clamp((t - CAPS[i][0]) / 0.16); cap.style.opacity = a.toFixed(2); cap.style.transform = 'translateY(' + ((1 - a) * 10).toFixed(1) + 'px)'; }
+    if (cap.innerHTML !== txt) cap.innerHTML = txt;
+    // scrollbar
+    var th = 600 * innerHeight / (H + 62); sb.style.height = th.toFixed(1) + 'px'; sb.style.top = ((600 - th) * clamp(y / MAX)).toFixed(1) + 'px';
+    // taps
+    var op = Math.max(tap(t, T_COPY, copyB), tap(t, T_SEND, $('#send')), tap(t, T_ADD, btns[0], 0.5));
+    dot.style.opacity = op.toFixed(2);
+  };
+})();
+</script>
+</body>
+</html>

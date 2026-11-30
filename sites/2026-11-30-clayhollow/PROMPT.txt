@@ -1,0 +1,19 @@
+Build a single-file website (one index.html, no libraries, no external images or fonts) for Clayhollow Pottery, a made-up pottery studio that sells wheel classes.
+
+Look: warm off-white page (#f6efe3) with paler cards (#fffaf1), terracotta (#c8623a), ochre (#d9a441) and deep indigo (#2b3a7a), charcoal text (#2e2a27), soft serif headings, mobile-first at 540px wide.
+
+Centrepiece: a canvas pinned under the top bar for the first three screens of scrolling. Draw a solid, chunky 3D pot on a turning potter's wheel: a shaded surface of revolution made of filled quads (not thin lines), using your own rotate-and-project maths and a painter's sort (no WebGL), seen from slightly above so the opening and the inside show. The wheel never stops turning; faint clay streaks on the pot and marks on the wheel head make the spin easy to see. Scroll position drives the making, and scrolling back up plays it in reverse:
+1) a low lump of bare clay, wobbling a little off-centre;
+2) it opens and rises into a bowl;
+3) it is pulled up into a tall vase with a round belly, a narrow neck and a flared lip;
+4) two finger grooves ripple up its side and a few flecks of clay spin off;
+5) glaze: chalky indigo pours down from the rim in uneven drips, then an ochre band wraps round the belly and the lip turns white;
+6) the kiln: the vase flashes glowing orange, then settles deep-coloured and glossy with a bright highlight;
+7) two smaller finished pots pop up beside it with a small bounce.
+The clay stays bare terracotta until step 5.
+
+Pinned with the vase: a row of three round glaze swatches under it (Indigo, Ochre, White) that are grey until step 5 and then fill with colour one by one; and one headline at a time that cross-fades as the scroll moves on: "Start with a lump of clay." / "Shape it on the wheel." / "Glaze it. Fire it. Take it home."
+
+Then normal sections: a sticky top bar with the logo, Classes, Visit and an indigo "Book a class" button with a counter; "Classes" with three cards (Taster evening $35, Six-week wheel course $180, Kids' Saturday $20), each with a small drawn icon, one line of description and a Book button that turns indigo, says Booked and raises the counter in the top bar; a "What you'll make" row of three small drawn pots (Mug, Bowl, Bud vase) with a line each; two short reviews with stars; a made-up address, phone number and opening hours; a footer saying the studio is made up.
+
+Make sections fade and slide in as they scroll into view. No placeholder text anywhere.
