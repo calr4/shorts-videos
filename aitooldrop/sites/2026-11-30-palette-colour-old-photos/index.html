@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Tool Drop: Palette adds colour to old photos</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 540px; height: 960px; overflow: hidden; }
+  body { background: #1d1b1a; font-family: "DM Sans", system-ui, sans-serif; color: #f3ead8; position: relative; }
+  body::before { content: ""; position: absolute; left: 0; top: 0; width: 540px; height: 960px;
+    background: radial-gradient(520px 420px at 250px 500px, #34302c 0%, #1d1b1a 72%); }
+  body::after { content: ""; position: absolute; left: 0; top: 0; width: 540px; height: 44px; background: #f2a93b; }
+  .tag { position: absolute; left: 30px; top: 64px; border: 2px solid #f3ead8; color: #f3ead8; font-weight: 800; font-size: 13px; letter-spacing: 2px; padding: 5px 10px; border-radius: 8px; }
+  #part { position: absolute; left: 166px; top: 64px; background: #f2a93b; color: #1d1b1a; font-weight: 900; font-size: 13px; letter-spacing: 2px; padding: 7px 11px; border-radius: 8px; }
+  #head { position: absolute; left: 30px; top: 106px; width: 445px; font-family: "Bitter", Georgia, serif; font-weight: 800; font-size: 37px; line-height: 1.12; letter-spacing: -.8px; }
+  #head em { font-style: normal; color: #f2a93b; }
+  #strip { position: absolute; left: 30px; top: 204px; width: 440px; height: 76px; }
+  #strip > div { position: absolute; left: 0; }
+  #sub { top: 0; width: 440px; font-weight: 700; font-size: 26px; line-height: 1.32; letter-spacing: -.5px; }
+  #sub b { background: #35b3a2; color: #10201e; padding: 1px 9px; border-radius: 7px; font-weight: 800; }
+  #bar { top: 8px; width: 436px; height: 58px; background: #f3ead8; color: #1d1b1a; border-radius: 29px; padding: 0 20px 0 54px; line-height: 58px; font-weight: 800; font-size: 31px; letter-spacing: -.5px; white-space: nowrap; }
+  #bar::before { content: ""; position: absolute; left: 20px; top: 19px; width: 20px; height: 20px; border-radius: 50%; border: 4px solid #35b3a2; }
+  #up { top: 8px; height: 58px; background: #f2a93b; color: #1d1b1a; border-radius: 16px; padding: 0 24px; line-height: 58px; font-weight: 900; font-size: 25px; white-space: nowrap; }
+  #chips { top: 8px; height: 58px; white-space: nowrap; }
+  #chips span { display: inline-block; height: 58px; line-height: 54px; padding: 0 17px 0 44px; margin-right: 12px; border-radius: 16px; border: 2px solid #6b635a; font-weight: 800; font-size: 21px; position: relative; color: #f3ead8; background: #2a2725; }
+  #chips span::before { content: ""; position: absolute; left: 14px; top: 16px; width: 22px; height: 22px; border-radius: 50%; }
+  #chips span:nth-child(1)::before { background: conic-gradient(#35b3a2, #f2a93b, #d9523c, #35b3a2); }
+  #chips span:nth-child(2)::before { background: conic-gradient(#f2a93b, #e2743a, #f6d27a, #f2a93b); }
+  #chips span:nth-child(3)::before { background: conic-gradient(#6fa6d8, #8fd0c0, #c9c0e8, #6fa6d8); }
+  #big { top: -4px; font-family: "Bitter", Georgia, serif; font-weight: 900; font-size: 62px; line-height: 80px; letter-spacing: -2px; color: #f2a93b; white-space: nowrap; transform-origin: left center; }
+  #cv { position: absolute; left: 0; top: 0; width: 540px; height: 960px; pointer-events: none; z-index: 3; }
+  #note { position: absolute; left: 30px; top: 722px; font-size: 12.5px; color: #a79f92; font-weight: 600; }
+  #badges { position: absolute; left: 30px; top: 196px; width: 440px; }
+  #badges div { background: #f3ead8; color: #1d1b1a; font-weight: 800; font-size: 24px; letter-spacing: -.5px; padding: 11px 16px; border-radius: 14px; margin-bottom: 12px; white-space: nowrap; }
+  #badges em { font-style: normal; color: #0f7f72; }
+  #dot { position: absolute; width: 58px; height: 58px; margin: -29px 0 0 -29px; border-radius: 50%; background: rgba(242,169,59,.38); border: 3px solid #fff; box-shadow: 0 6px 18px rgba(0,0,0,.5); opacity: 0; z-index: 4; }
+</style>
+</head>
+<body>
+<div class="tag">AI TOOL DROP</div><div id="part">PART 4</div>
+<div id="head"></div>
+<canvas id="cv" width="1080" height="1920"></canvas>
+<div id="strip">
+  <div id="sub"><b>Palette</b> adds colour<br>to your old photos.</div>
+  <div id="bar"></div>
+  <div id="up">Upload image</div>
+  <div id="chips"><span>Filter 1</span><span>Filter 2</span><span>Filter 3</span></div>
+  <div id="big">Palette</div>
+</div>
+<div id="badges"><div>Free previews: <em>small, with a logo.</em></div><div>Full size: <em>1 free, then paid.</em></div></div>
+<div id="note">Illustration. Not the real screen. The photo is a drawing.</div>
+<div id="dot"></div>
+<script>
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var clamp = function (x) { return Math.max(0, Math.min(1, x)); };
+  var ease = function (x) { x = clamp(x); return x * x * (3 - 2 * x); };
+  var lerp = function (a, b, k) { return a + (b - a) * k; };
+  var head = $('#head'), sub = $('#sub'), bar = $('#bar'), up = $('#up'), chips = $('#chips'), big = $('#big'), badges = $('#badges'), dot = $('#dot');
+  var cv = $('#cv'), c = cv.getContext('2d');
+  var PW = 440, PH = 408, PX = 30, PY = 300;          // the photo, in page pixels
+
+  // ---- the "old photo": my own flat drawing of a couple on a doorstep. Drawn once in colour, then filtered. ----
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function scene(g) {
+    var i, j;
+    g.fillStyle = '#b9644a'; g.fillRect(0, 0, PW, PH);                      // brick wall
+    g.strokeStyle = 'rgba(70,30,20,.35)'; g.lineWidth = 1.5;
+    for (j = 0; j < 20; j++) { g.beginPath(); g.moveTo(0, j * 20); g.lineTo(PW, j * 20); g.stroke(); for (i = 0; i < 12; i++) { var bx = i * 44 + (j % 2 ? 22 : 0); g.beginPath(); g.moveTo(bx, j * 20); g.lineTo(bx, j * 20 + 20); g.stroke(); } }
+    // door frame and teal door
+    g.fillStyle = '#efe6d2'; g.fillRect(118, 26, 204, 322);
+    g.fillStyle = '#1f8f84'; g.fillRect(132, 40, 176, 308);
+    g.fillStyle = '#16746b'; rr(g, 148, 58, 62, 110, 4); g.fill(); rr(g, 230, 58, 62, 110, 4); g.fill(); rr(g, 148, 186, 144, 140, 4); g.fill();
+    g.fillStyle = '#f0c24a'; g.beginPath(); g.arc(292, 200, 6, 0, 7); g.fill();
+    // house number plate
+    g.fillStyle = '#efe6d2'; rr(g, 336, 96, 44, 30, 5); g.fill(); g.fillStyle = '#3a2a22'; g.font = '800 20px "DM Sans", sans-serif'; g.textBaseline = 'middle'; g.fillText('12', 346, 112);
+    // window with yellow curtain
+    g.fillStyle = '#efe6d2'; g.fillRect(14, 70, 84, 120); g.fillStyle = '#7fb6d6'; g.fillRect(22, 78, 68, 104); g.fillStyle = '#f2c14e'; g.beginPath(); g.moveTo(22, 78); g.lineTo(58, 78); g.quadraticCurveTo(36, 120, 22, 150); g.closePath(); g.fill();
+    g.fillStyle = '#efe6d2'; g.fillRect(54, 78, 4, 104);
+    // step and pavement
+    g.fillStyle = '#c9c1b2'; g.fillRect(96, 348, 248, 26); g.fillStyle = '#a79f90'; g.fillRect(0, 374, PW, 34); g.fillStyle = '#8f8778'; g.fillRect(96, 370, 248, 5);
+    // flower pot
+    g.fillStyle = '#c8683a'; g.beginPath(); g.moveTo(368, 318); g.lineTo(424, 318); g.lineTo(414, 374); g.lineTo(378, 374); g.closePath(); g.fill();
+    g.fillStyle = '#3f8f4a'; [[380, 300, 20], [410, 296, 20], [396, 282, 22]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], p[2], 0, 7); g.fill(); });
+    g.fillStyle = '#e23c4e'; [[374, 290], [396, 268], [418, 284], [398, 300], [384, 274], [412, 304]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], 8, 0, 7); g.fill(); g.fillStyle = '#f6d24a'; g.beginPath(); g.arc(p[0], p[1], 3, 0, 7); g.fill(); g.fillStyle = '#e23c4e'; });
+    // the man: white shirt, braces, brown trousers
+    g.fillStyle = '#5a4332'; g.fillRect(238, 248, 24, 104); g.fillRect(268, 248, 24, 104);
+    g.fillStyle = '#2b211b'; rr(g, 232, 346, 34, 12, 5); g.fill(); rr(g, 266, 346, 34, 12, 5); g.fill();
+    g.fillStyle = '#f1ead9'; rr(g, 230, 152, 70, 104, 14); g.fill();
+    g.fillStyle = '#f1ead9'; rr(g, 214, 158, 22, 84, 10); g.fill(); rr(g, 294, 158, 22, 84, 10); g.fill();
+    g.fillStyle = '#e7b48f'; g.beginPath(); g.arc(225, 246, 10, 0, 7); g.fill(); g.beginPath(); g.arc(305, 246, 10, 0, 7); g.fill();
+    g.fillStyle = '#8a2f2a'; g.fillRect(246, 156, 7, 96); g.fillRect(277, 156, 7, 96);
+    g.fillStyle = '#e7b48f'; g.fillRect(256, 138, 18, 20); g.beginPath(); g.arc(265, 118, 27, 0, 7); g.fill();
+    g.fillStyle = '#3b2a20'; g.beginPath(); g.arc(265, 110, 28, Math.PI, 0); g.lineTo(293, 112); g.quadraticCurveTo(268, 96, 237, 114); g.closePath(); g.fill();
+    g.fillStyle = '#2b211b'; g.beginPath(); g.arc(256, 120, 2.6, 0, 7); g.fill(); g.beginPath(); g.arc(275, 120, 2.6, 0, 7); g.fill();
+    g.strokeStyle = '#8a4a3a'; g.lineWidth = 2.5; g.lineCap = 'round'; g.beginPath(); g.arc(265, 126, 9, 0.25, Math.PI - 0.25); g.stroke();
+    // the woman: amber dress with dots, red hair band
+    g.fillStyle = '#e7b48f'; g.fillRect(160, 318, 10, 32); g.fillRect(184, 318, 10, 32);
+    g.fillStyle = '#7a2f2a'; rr(g, 154, 346, 20, 11, 5); g.fill(); rr(g, 180, 346, 20, 11, 5); g.fill();
+    g.fillStyle = '#eda32c'; g.beginPath(); g.moveTo(152, 178); g.lineTo(202, 178); g.lineTo(196, 236); g.lineTo(228, 324); g.lineTo(126, 324); g.lineTo(158, 236); g.closePath(); g.fill();
+    g.fillStyle = '#fff3d6'; for (j = 0; j < 7; j++) for (i = 0; i < 6; i++) { var dx = 134 + i * 17 + (j % 2 ? 8 : 0), dy = 190 + j * 20; if (dx > 152 - (dy - 200) * 0.3 && dx < 202 + (dy - 200) * 0.3 && dy < 320) { g.beginPath(); g.arc(dx, dy, 2.6, 0, 7); g.fill(); } }
+    g.fillStyle = '#7a2f2a'; g.fillRect(156, 230, 42, 8);
+    g.fillStyle = '#e7b48f'; rr(g, 138, 182, 16, 70, 8); g.fill(); rr(g, 200, 182, 16, 62, 8); g.fill();
+    g.fillRect(170, 162, 14, 18); g.beginPath(); g.arc(177, 144, 24, 0, 7); g.fill();
+    g.fillStyle = '#6b3d22'; g.beginPath(); g.arc(177, 138, 26, Math.PI * 0.95, Math.PI * 2.05); g.quadraticCurveTo(206, 168, 198, 172); g.quadraticCurveTo(196, 140, 177, 130); g.quadraticCurveTo(158, 140, 156, 172); g.quadraticCurveTo(148, 168, 151, 140); g.closePath(); g.fill();
+    g.fillStyle = '#d9382f'; g.fillRect(153, 122, 48, 7);
+    g.fillStyle = '#2b211b'; g.beginPath(); g.arc(169, 146, 2.4, 0, 7); g.fill(); g.beginPath(); g.arc(186, 146, 2.4, 0, 7); g.fill();
+    g.strokeStyle = '#a3423a'; g.lineWidth = 2.5; g.beginPath(); g.arc(177.5, 151, 8, 0.25, Math.PI - 0.25); g.stroke();
+  }
+  function mk(filter, old) {
+    var k = document.createElement('canvas'); k.width = PW * 2; k.height = PH * 2; var g = k.getContext('2d');
+    var src = document.createElement('canvas'); src.width = PW * 2; src.height = PH * 2; var sg = src.getContext('2d'); sg.scale(2, 2); scene(sg);
+    g.filter = filter; g.drawImage(src, 0, 0); g.filter = 'none';
+    if (old) {                                           // age marks: vignette, a crease and a few specks (fixed, not random)
+      g.scale(2, 2);
+      var v = g.createRadialGradient(PW / 2, PH / 2, 150, PW / 2, PH / 2, 330); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(20,14,8,.42)'); g.fillStyle = v; g.fillRect(0, 0, PW, PH);
+      g.strokeStyle = 'rgba(255,250,235,.4)'; g.lineWidth = 1.4; g.beginPath(); g.moveTo(330, 0); g.quadraticCurveTo(318, 150, 344, 408); g.stroke();
+      g.beginPath(); g.moveTo(0, 262); g.lineTo(70, 270); g.stroke();
+      g.fillStyle = 'rgba(255,250,235,.55)'; [[60, 40, 2], [402, 210, 2.5], [208, 372, 2], [100, 300, 1.6], [300, 60, 1.8], [420, 40, 2.2], [36, 220, 1.5]].forEach(function (p) { g.beginPath(); g.arc(p[0], p[1], p[2], 0, 7); g.fill(); });
+    }
+    return k;
+  }
+  var GREY = mk('grayscale(1) sepia(.22) contrast(.84) brightness(1.06)', true);
+  var COL = mk('saturate(1.08)', false);
+  var WARM = mk('sepia(.3) saturate(1.7) hue-rotate(-10deg) brightness(1.04)', false);
+
+  // draw the framed photo. o = { x, y, s, from, to, wipe 0..1, label, alpha, tilt }
+  function photo(o) {
+    var s = o.s == null ? 1 : o.s, a = o.alpha == null ? 1 : o.alpha; if (a <= 0.01) return;
+    c.save(); c.globalAlpha = a; c.translate(o.x + PW * s / 2, o.y + PH * s / 2); c.rotate(o.tilt || 0); c.scale(s, s); c.translate(-PW / 2, -PH / 2);
+    c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 26; c.shadowOffsetY = 12; c.fillStyle = '#f6efe0'; c.fillRect(-10, -10, PW + 20, PH + 20); c.shadowColor = 'transparent';
+    c.drawImage(o.from, 0, 0, PW, PH);
+    var w = clamp(o.wipe || 0), wx = w * PW;
+    if (w > 0) { c.save(); c.beginPath(); c.rect(0, 0, wx, PH); c.clip(); c.drawImage(o.to, 0, 0, PW, PH); c.restore(); }
+    if (w > 0.005 && w < 0.995) {                        // the wipe line
+      var g = c.createLinearGradient(wx - 36, 0, wx, 0); g.addColorStop(0, 'rgba(255,214,130,0)'); g.addColorStop(1, 'rgba(255,214,130,.55)'); c.fillStyle = g; c.fillRect(Math.max(0, wx - 36), 0, Math.min(36, wx), PH);
+      c.fillStyle = '#fff'; c.fillRect(wx - 2.5, 0, 5, PH);
+      c.fillStyle = '#f2a93b'; c.beginPath(); c.arc(wx, PH / 2, 17, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 3.5; c.stroke();
+      c.strokeStyle = '#1d1b1a'; c.lineWidth = 3; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(wx - 3, PH / 2 - 6); c.lineTo(wx + 4, PH / 2); c.lineTo(wx - 3, PH / 2 + 6); c.stroke();
+    }
+    if (o.label) { c.font = '800 17px "DM Sans", sans-serif'; var tw = c.measureText(o.label).width; c.fillStyle = o.labelBg || 'rgba(29,27,26,.86)'; rr(c, 12, 12, tw + 24, 32, 9); c.fill(); c.fillStyle = o.labelFg || '#f3ead8'; c.textBaseline = 'middle'; c.fillText(o.label, 24, 29); }
+    c.restore();
+  }
+  function logoMark(x, y, s) {                           // stands for "a logo" on free previews: a plain pill, not any real logo
+    c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = 'rgba(29,27,26,.8)'; rr(c, 0, 0, 62, 24, 7); c.fill(); c.fillStyle = '#f3ead8'; c.font = '800 13px "DM Sans", sans-serif'; c.textBaseline = 'middle'; c.fillText('LOGO', 13, 12.5); c.restore();
+  }
+  var HEADS = [
+    [0, 2.3, 'Free <em>AI website</em> you should know'],
+    [2.3, 5.0, '1. Go to <em>palette.fm</em>'],
+    [5.0, 8.0, '2. Upload an <em>old photo</em>'],
+    [8.0, 12.4, '3. Pick a filter.<br><em>AI adds the colour.</em>'],
+    [12.4, 15.0, 'Good to <em>know</em>'],
+    [15.0, 16.6, 'Follow for <em>Part 5</em>']
+  ];
+  var DUR = 16.6, URL = 'palette.fm', T1 = 8.75, T2 = 10.7;
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  function show(el, k, dy) { el.style.opacity = clamp(k).toFixed(2); el.style.transform = 'translateY(' + ((1 - clamp(k)) * (dy || 10)).toFixed(1) + 'px)'; }
+  window.__frame = function (t) {
+    var txt = '', i, k;
+    for (i = 0; i < HEADS.length; i++) if (t >= HEADS[i][0] && t < HEADS[i][1]) { txt = HEADS[i][2]; k = i === 0 ? 1 : ease((t - HEADS[i][0]) / 0.18); head.style.opacity = k.toFixed(2); head.style.transform = 'translateY(' + ((1 - k) * 14).toFixed(1) + 'px)'; }
+    if (head.innerHTML !== txt) head.innerHTML = txt;
+    var win = function (a, b) { return ease((t - a) / 0.2) * (1 - ease((t - b + 0.12) / 0.12)); };
+    show(sub, t < 2.3 ? 1 - ease((t - 2.18) / 0.12) : 0);
+    show(bar, win(2.3, 5.0)); bar.textContent = URL.slice(0, Math.max(0, Math.min(URL.length, Math.floor((t - 2.5) * 16)))) + (t < 3.4 && Math.floor(t * 4) % 2 ? '|' : '');
+    show(up, win(5.0, 8.0));
+    show(chips, win(8.0, 12.4));
+    var ch = chips.children; for (i = 0; i < 3; i++) { var on = (i === 0 && t >= T1 && t < T2) || (i === 1 && t >= T2); ch[i].style.borderColor = on ? '#f2a93b' : '#6b635a'; ch[i].style.background = on ? '#f2a93b' : '#2a2725'; ch[i].style.color = on ? '#1d1b1a' : '#f3ead8'; var tp = i === 0 ? T1 : i === 1 ? T2 : -9; ch[i].style.transform = 'scale(' + (1 - 0.07 * clamp(1 - Math.abs(t - tp) / 0.13)).toFixed(3) + ')'; }
+    k = ease((t - 15.1) / 0.28); big.style.opacity = k.toFixed(2); big.style.transform = 'scale(' + (0.9 + 0.1 * k).toFixed(3) + ')';
+    c.setTransform(2, 0, 0, 2, 0, 0); c.clearRect(0, 0, 540, 960);
+    var dotOp = 0, dx = 0, dy = 0, ds = 1, d, m;
+    if (t < 2.3) {                                 // result first: the grey photo is already turning to colour
+      var w0 = 0.2 + 0.8 * ease(t / 1.45);
+      photo({ x: PX, y: PY, from: GREY, to: COL, wipe: w0, label: w0 > 0.99 ? 'AI colour' : 'Old photo', labelBg: w0 > 0.99 ? '#f2a93b' : null, labelFg: w0 > 0.99 ? '#1d1b1a' : null });
+    } else if (t < 5.0) {                          // step 1: the old photo, waiting
+      k = ease((t - 2.3) / 0.35);
+      photo({ x: PX, y: PY, from: COL, to: GREY, wipe: 1 - 0, alpha: 1, label: 'Old photo' });
+      if (k < 1) photo({ x: PX, y: PY, from: COL, to: COL, wipe: 0, alpha: 1 - k });
+    } else if (t < 8.0) {                          // step 2: the photo is dragged in and dropped
+      var shrink = ease((t - 5.0) / 0.45), arrive = ease((t - 5.75) / 0.85), grow = ease((t - 6.7) / 0.5);
+      c.save(); c.globalAlpha = (1 - grow) * ease((t - 5.1) / 0.3); c.setLineDash([12, 10]); c.strokeStyle = '#8a8177'; c.lineWidth = 3; rr(c, PX, PY, PW, PH, 16); c.stroke(); c.setLineDash([]);
+      c.fillStyle = '#8a8177'; c.font = '700 22px "DM Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.globalAlpha *= (1 - arrive); c.fillText('Drop your photo here', PX + PW / 2, PY + PH / 2); c.restore();
+      var away = shrink * (1 - arrive), s2 = lerp(lerp(1, 0.42, shrink), 1, grow), cx = lerp(PX + PW / 2, 368, away), cy = lerp(PY + PH / 2, 618, away);
+      photo({ x: cx - PW * s2 / 2, y: cy - PH * s2 / 2, s: s2, from: GREY, to: GREY, wipe: 0, tilt: -0.12 * away, label: (grow > 0.9 || shrink < 0.1) ? 'Old photo' : null });
+      d = t - 5.45; if (d > 0 && d < 1.3) { dx = cx + PW * s2 / 2 - 8; dy = cy + PH * s2 / 2 - 4; ds = 1 - 0.2 * clamp(1 - Math.abs(d - 0.2) / 0.15); dotOp = clamp(d / 0.18) * clamp((1.3 - d) / 0.25); }
+    } else if (t < 12.4) {                         // step 3: tap a filter, the colour arrives; a second filter gives a warmer one
+      if (t < T2 + 0.08) { var w1 = ease((t - T1 - 0.08) / 1.15); photo({ x: PX, y: PY, from: GREY, to: COL, wipe: w1, label: w1 > 0.99 ? 'AI colour' : 'Old photo', labelBg: w1 > 0.99 ? '#f2a93b' : null, labelFg: w1 > 0.99 ? '#1d1b1a' : null }); }
+      else { var w2 = ease((t - T2 - 0.08) / 0.95); photo({ x: PX, y: PY, from: COL, to: WARM, wipe: w2, label: w2 > 0.99 ? 'Warmer colour' : 'AI colour', labelBg: '#f2a93b', labelFg: '#1d1b1a' }); }
+      var tp2 = t < T2 - 0.6 ? T1 : T2, tx = t < T2 - 0.6 ? 86 : 216; d = t - (tp2 - 0.5);
+      if (d > 0 && d < 0.95) { m = 1 - ease(d / 0.4); dx = tx + m * 110; dy = 246 + m * 190; ds = 1 - 0.28 * clamp(1 - Math.abs(t - tp2) / 0.14); dotOp = clamp(d / 0.18) * clamp((0.95 - d) / 0.2); }
+    } else if (t < 15.0) {                         // facts: old and colour side by side
+      k = ease((t - 12.4) / 0.35) * (1 - ease((t - 14.62) / 0.38)); var out = 1 - ease((t - 14.55) / 0.15), sS = 0.475;
+      photo({ x: lerp(PX, 30, k), y: lerp(PY, 350, k), s: lerp(1, sS, k), from: GREY, to: GREY, wipe: 0, alpha: k * out });
+      var lateC = t > 13.2;
+      photo({ x: lerp(PX, 261, k), y: lerp(PY, 350, k), s: lerp(1, sS, k), from: lateC ? COL : WARM, to: COL, wipe: lateC ? 0 : k, label: t > 14.9 ? 'AI colour' : null, labelBg: '#f2a93b', labelFg: '#1d1b1a' });
+      if (t > 12.8 && out > 0) { c.save(); c.globalAlpha = ease((t - 12.9) / 0.25) * out; logoMark(261 + PW * sS - 72, 350 + PH * sS - 34, 1);
+        c.font = '800 19px "DM Sans", sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#a79f92'; c.fillText('Your old photo', 30, 350 + PH * sS + 36); c.fillStyle = '#f2a93b'; c.fillText('Free preview', 261, 350 + PH * sS + 36); c.restore(); }
+    } else {                                       // follow: the colour photo, full size
+      photo({ x: PX, y: PY, from: COL, to: COL, wipe: 0, label: 'AI colour', labelBg: '#f2a93b', labelFg: '#1d1b1a' });
+    }
+    dot.style.left = dx + 'px'; dot.style.top = dy + 'px'; dot.style.transform = 'scale(' + ds.toFixed(3) + ')'; dot.style.opacity = dotOp.toFixed(2);
+    var kids = badges.children; for (var b = 0; b < kids.length; b++) { var kb = ease((t - 12.5 - b * 0.4) / 0.26) * (1 - ease((t - 14.5) / 0.14)); kids[b].style.opacity = kb.toFixed(2); kids[b].style.transform = 'translateX(' + ((1 - Math.min(1, ease((t - 12.5 - b * 0.4) / 0.26))) * -30).toFixed(1) + 'px)'; }
+  };
+  if (!/[?&]film=1/.test(location.search)) { var t0 = performance.now(); (function loop() { window.__frame(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); })(); }
+})();
+</script>
+</body>
+</html>
