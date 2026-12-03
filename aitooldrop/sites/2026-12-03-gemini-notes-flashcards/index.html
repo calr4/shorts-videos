@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Tool Drop: Gemini turns a photo of your notes into flashcards</title>
+<style>
+  :root { --bg: #0b1638; --bg2: #13224f; --paper: #ffffff; --ink: #0b1638; --hl: #ffd60a; --soft: #9fb0e6; --line: #c9d6ff; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: #fff; font-family: "Fira Sans", "Inter", system-ui, sans-serif; overflow: hidden; -webkit-font-smoothing: antialiased; }
+  #stage { position: fixed; inset: 0; overflow: hidden; background: radial-gradient(120% 70% at 30% 20%, var(--bg2), var(--bg) 70%); }
+  .star { position: absolute; width: 4px; height: 4px; border-radius: 2px; background: #fff; }
+  .tag { position: absolute; left: 34px; top: 62px; font-weight: 900; font-size: 12px; letter-spacing: .22em; color: var(--ink); background: var(--hl); padding: 7px 12px 6px; border-radius: 6px; z-index: 9; }
+  .scene { position: absolute; inset: 0; opacity: 0; will-change: opacity, transform; }
+  h1, h2 { position: absolute; left: 34px; width: 440px; font-weight: 900; letter-spacing: -.035em; }
+  h1 { top: 104px; font-size: 53px; line-height: 1.08; }
+  h2 { top: 106px; font-size: 50px; line-height: 1.08; }
+  h2 b { color: var(--hl); font-weight: 900; }
+  .mark { position: relative; display: inline-block; color: var(--ink); z-index: 0; padding: 0 4px; margin-left: -4px; }
+  .mark i { position: absolute; left: -4px; right: -6px; top: 8%; bottom: 2%; background: var(--hl); border-radius: 9px 14px 10px 16px; transform: rotate(-1.2deg); transform-origin: left center; z-index: -1; }
+  .note { position: absolute; left: 34px; top: 694px; font-weight: 600; font-size: 15px; color: var(--soft); }
+
+  /* notes page (drawn) */
+  .page { position: absolute; background: var(--paper); border-radius: 8px; box-shadow: 0 14px 30px rgba(0,0,0,.45); overflow: hidden; will-change: transform, opacity; }
+  .page:before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(to bottom, transparent 0 27px, var(--line) 27px 29px); }
+  .page:after { content: ""; position: absolute; left: 12%; top: 0; bottom: 0; width: 2px; background: #ff9aa8; }
+  .page .ttl { position: absolute; left: 18%; top: 5%; font-family: "Comic Relief", cursive; font-weight: 700; font-size: 21px; color: #1b2a6b; white-space: nowrap; z-index: 2; }
+  .page svg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; }
+
+  /* flashcards (drawn) */
+  .card { position: absolute; background: var(--paper); color: var(--ink); border-radius: 14px; box-shadow: 0 10px 22px rgba(0,0,0,.45); will-change: transform, opacity; padding: 12px 14px; font-weight: 800; font-size: 19px; line-height: 1.15; letter-spacing: -.01em; }
+  .card em { display: block; font-style: normal; font-weight: 900; font-size: 11px; letter-spacing: .18em; color: #5a6aa8; margin-bottom: 5px; }
+  .card.ans { background: var(--hl); }
+
+  /* A */
+  #pgA { left: 40px; top: 372px; width: 196px; height: 268px; }
+  #a .card { left: 262px; width: 200px; height: 96px; }
+  #arr { position: absolute; left: 226px; top: 478px; width: 44px; height: 44px; }
+
+  /* B */
+  #pgB { left: 128px; top: 330px; width: 220px; height: 300px; }
+  #phone { position: absolute; left: 84px; top: 262px; width: 308px; height: 452px; border: 7px solid #fff; border-radius: 40px; will-change: transform; }
+  #phone .cor { position: absolute; width: 34px; height: 34px; border: 5px solid var(--hl); }
+  #shut { position: absolute; left: 50%; bottom: 12px; width: 50px; height: 50px; margin-left: -25px; border-radius: 25px; background: #fff; border: 5px solid var(--bg); box-shadow: 0 0 0 4px #fff; will-change: transform; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 20; }
+
+  /* C */
+  #box { position: absolute; left: 34px; top: 372px; width: 440px; height: 176px; background: var(--paper); border-radius: 30px; box-shadow: 0 14px 30px rgba(0,0,0,.45); }
+  #thumb { position: absolute; left: 22px; top: 20px; width: 62px; height: 82px; will-change: transform, opacity; }
+  #typed { position: absolute; left: 24px; top: 116px; font-weight: 800; font-size: 31px; letter-spacing: -.02em; color: var(--ink); white-space: nowrap; }
+  #caret { display: inline-block; width: 4px; height: 32px; background: var(--ink); vertical-align: -5px; margin-left: 3px; }
+  #send { position: absolute; right: 18px; bottom: 18px; width: 54px; height: 54px; border-radius: 27px; background: var(--ink); will-change: transform; }
+  #send svg { position: absolute; inset: 0; }
+  #c .card { top: 584px; width: 138px; height: 92px; font-size: 14px; padding: 10px 11px; }
+
+  /* D */
+  #stk1, #stk2 { position: absolute; left: 62px; top: 392px; width: 400px; height: 240px; border-radius: 22px; background: #dfe6ff; }
+  #big, #nxt { left: 44px; top: 376px; width: 420px; height: 248px; border-radius: 22px; padding: 28px 30px; font-size: 50px; font-weight: 900; line-height: 1.1; letter-spacing: -.03em; }
+  #big em, #nxt em { font-size: 16px; margin-bottom: 16px; }
+
+  /* E */
+  #ename { position: absolute; left: 34px; top: 104px; font-weight: 900; font-size: 104px; line-height: 1; letter-spacing: -.05em; will-change: transform; transform-origin: left top; }
+  #esub { position: absolute; left: 34px; top: 218px; font-weight: 900; font-size: 38px; letter-spacing: -.03em; line-height: 1.15; }
+  #esub b { color: var(--hl); }
+  .fact { position: absolute; left: 34px; width: 430px; background: var(--paper); color: var(--ink); border-radius: 16px; padding: 14px 18px; font-weight: 800; font-size: 28px; line-height: 1.15; letter-spacing: -.02em; will-change: transform, opacity; transform-origin: left center; }
+  #follow { position: absolute; left: 34px; top: 608px; font-weight: 900; font-size: 27px; letter-spacing: -.02em; color: var(--ink); background: var(--hl); padding: 16px 22px; border-radius: 18px; will-change: transform, opacity; transform-origin: left center; }
+  #enote { top: 680px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="stars"></div>
+  <div class="tag">AI TOOL DROP</div>
+
+  <section class="scene" id="a">
+    <h1>Gemini turns<br>a photo of your<br>notes into<br><span class="mark">flashcards<i></i></span></h1>
+    <div class="page" id="pgA"><div class="ttl">Photosynthesis</div></div>
+    <svg id="arr" viewBox="0 0 44 44"><path d="M4 22h30M24 10l12 12-12 12" fill="none" stroke="#ffd60a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="card" id="a1"><em>CARD 1</em>What gas do plants take in?</div>
+    <div class="card" id="a2"><em>CARD 2</em>Where does it happen?</div>
+    <div class="card" id="a3"><em>CARD 3</em>What do plants make?</div>
+    <div class="note">Illustration. Not the real screen.</div>
+  </section>
+
+  <section class="scene" id="b">
+    <h2><b>1.</b> Take a photo<br>of your notes</h2>
+    <div class="page" id="pgB"><div class="ttl">Photosynthesis</div></div>
+    <div id="phone">
+      <div class="cor" style="left:26px;top:38px;border-right:0;border-bottom:0"></div>
+      <div class="cor" style="right:26px;top:38px;border-left:0;border-bottom:0"></div>
+      <div class="cor" style="left:26px;bottom:78px;border-right:0;border-top:0"></div>
+      <div class="cor" style="right:26px;bottom:78px;border-left:0;border-top:0"></div>
+      <div id="shut"></div>
+    </div>
+  </section>
+
+  <section class="scene" id="c">
+    <h2><b>2.</b> Add it in<br>Gemini. Type:</h2>
+    <div id="box">
+      <div class="page" id="thumb" style="border-radius:6px"></div>
+      <div id="typed"><span id="tx"></span><span id="caret"></span></div>
+      <div id="send"><svg viewBox="0 0 54 54"><path d="M27 38V17M18 25l9-9 9 9" fill="none" stroke="#ffd60a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    </div>
+    <div class="card" id="c1" style="left:34px"><em>CARD 1</em>What gas do plants take in?</div>
+    <div class="card" id="c2" style="left:185px"><em>CARD 2</em>Where does it happen?</div>
+    <div class="card" id="c3" style="left:336px"><em>CARD 3</em>What do plants make?</div>
+    <div class="note">Illustration. Not the real screen.</div>
+  </section>
+
+  <section class="scene" id="d">
+    <h2><b>3.</b> Flip each card<br>to <span class="mark">test yourself<i></i></span></h2>
+    <div id="stk2"></div><div id="stk1"></div>
+    <div class="card" id="nxt"><em>CARD 2 · QUESTION</em>Where does it happen?</div>
+    <div class="card" id="big"><em id="bigl">CARD 1 · QUESTION</em><span id="bigt">What gas do plants take in?</span></div>
+    <div class="note">Illustration. Not the real screen.</div>
+  </section>
+
+  <section class="scene" id="e">
+    <div id="ename">Gemini</div>
+    <div id="esub">Photo of your notes <b>→</b><br>flashcards</div>
+    <div class="fact" id="f1" style="top:346px">You need to be signed in.</div>
+    <div class="fact" id="f2" style="top:420px">AI can get things wrong. Check the cards against your notes.</div>
+    <div id="follow">Follow for one AI tool a day</div>
+    <div class="note" id="enote">Details checked Dec 2026 and may change.</div>
+  </section>
+  <div id="flash"></div>
+</div>
+
+<script>
+(function () {
+  var FILM = /[?&]film=1/.test(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var clamp = function (x, a, b) { return Math.max(a, Math.min(b, x)); };
+  var sm = function (x) { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+  var out = function (x) { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); };
+  var back = function (x) { x = clamp(x, 0, 1); var c = 1.8; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+  var mix = function (a, b, k) { return a + (b - a) * k; };
+  var pop = function (el, d, dur) { el.style.opacity = clamp(d / .08, 0, 1); el.style.transform = 'scale(' + mix(.7, 1, back(d / (dur || .3))).toFixed(3) + ')'; };
+
+  // handwriting squiggles for every drawn notes page
+  function scribble(el, rows, w, h) {
+    var s = '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">';
+    for (var r = 0; r < rows; r++) {
+      var y = h * (.24 + r * (.7 / rows)), x = w * .18, len = w * (.5 + .26 * Math.abs(Math.sin(r * 2.3 + 1))), d = 'M' + x.toFixed(1) + ' ' + y.toFixed(1);
+      for (var i = 1; i <= 14; i++) d += ' L' + (x + len * i / 14).toFixed(1) + ' ' + (y + (i % 2 ? -1 : 1) * h * .012 * (1 + .6 * Math.sin(i * 1.7 + r))).toFixed(1);
+      s += '<path d="' + d + '" fill="none" stroke="#1b2a6b" stroke-width="' + (w * .013).toFixed(2) + '" stroke-linecap="round" stroke-linejoin="round"/>';
+      if (r === 1 || r === 4) s += '<rect x="' + (x - 2).toFixed(1) + '" y="' + (y - h * .03).toFixed(1) + '" width="' + (len * .55).toFixed(1) + '" height="' + (h * .06).toFixed(1) + '" fill="#ffd60a" opacity=".55"/>';
+    }
+    el.insertAdjacentHTML('beforeend', s + '</svg>');
+  }
+  scribble($('pgA'), 7, 196, 268); scribble($('pgB'), 7, 220, 300); scribble($('thumb'), 5, 62, 82);
+
+  var st = '';
+  for (var i = 0; i < 26; i++) st += '<div class="star" style="left:' + ((i * 197) % 540) + 'px;top:' + ((i * 331) % 960) + 'px"></div>';
+  $('stars').innerHTML = st;
+  var stars = [].slice.call(document.querySelectorAll('.star'));
+
+  // 14 s at 120 bpm: a beat is 0.5 s; scene cuts sit on beats.
+  var DUR = 14, LOOP = 13.75;
+  var SC = [['a', 0, 2.5], ['b', 2.5, 5], ['c', 5, 8], ['d', 8, 11], ['e', 11, LOOP]];
+  var AC = [['a1', 372, -5], ['a2', 478, 4], ['a3', 584, -3]];
+  var TYPE = 'Create flashcards';
+
+  function sceneA(t) {
+    // the page is already turning into cards on the very first frame
+    AC.forEach(function (c, i) {
+      var k = out((t + .22 - i * .16) / .5), el = $(c[0]); el.style.top = c[1] + 'px';
+      el.style.opacity = clamp((t + .22 - i * .16) / .1, 0, 1);
+      el.style.transform = 'translate(' + ((1 - k) * -150).toFixed(1) + 'px,' + ((1 - k) * (478 - c[1]) * .8).toFixed(1) + 'px) scale(' + mix(.35, 1, k).toFixed(3) + ') rotate(' + (c[2] * k + 2 * Math.sin(t * 2 + i)).toFixed(2) + 'deg)';
+    });
+    $('pgA').style.transform = 'rotate(' + (-4 + 1.2 * Math.sin(t * 2.2)).toFixed(2) + 'deg)';
+    $('arr').style.transform = 'translateX(' + (5 * Math.sin(t * 7)).toFixed(1) + 'px)';
+  }
+
+  function render(t) {
+    stars.forEach(function (s, i) { s.style.opacity = (.25 + .3 * Math.sin(t * 1.6 + i * 1.9)).toFixed(2); });
+    SC.forEach(function (s) {
+      var first = s[1] === 0;
+      var i = first ? 1 : sm((t - s[1]) / .16), o = sm((s[2] - t) / .14);
+      var el = $(s[0]); el.style.opacity = (i * o).toFixed(3);
+      el.style.transform = 'translateX(' + ((1 - i) * 46 - (1 - o) * 46).toFixed(1) + 'px)';
+    });
+    if (t >= LOOP - .14) {           // return to the exact first frame so it loops
+      var k = sm((t - (LOOP - .08)) / .22);
+      $('a').style.opacity = k.toFixed(3); $('a').style.transform = 'translateX(' + ((1 - k) * 46).toFixed(1) + 'px)';
+      sceneA(0);
+    } else sceneA(t);
+
+    // B: phone frames the page, shutter, flash
+    var tb = t - 2.5;
+    var up = out((tb - .1) / .5);
+    $('phone').style.transform = 'translateY(' + ((1 - up) * 420).toFixed(1) + 'px)';
+    $('pgB').style.transform = 'rotate(' + mix(-5, 0, sm((tb - .2) / .6)).toFixed(2) + 'deg) scale(' + (1 - .06 * sm((tb - 1.55) / .2) + .06 * sm((tb - 1.8) / .3)).toFixed(3) + ')';
+    var press = Math.exp(-Math.pow((tb - 1.5) / .09, 2));
+    $('shut').style.transform = 'scale(' + (1 - .25 * press).toFixed(3) + ')';
+    $('flash').style.opacity = (tb > 1.5 && tb < 2.2 ? .9 * Math.exp(-(tb - 1.5) * 9) : 0).toFixed(3);
+
+    // C: photo drops into a plain box, words are typed, cards appear under it
+    var tc = t - 5;
+    var dr = out((tc - .2) / .4);
+    $('thumb').style.opacity = clamp((tc - .2) / .1, 0, 1);
+    $('thumb').style.transform = 'translateY(' + ((1 - dr) * -150).toFixed(1) + 'px) rotate(' + ((1 - dr) * 12 - 3).toFixed(1) + 'deg)';
+    var n = Math.floor(clamp((tc - .7) / 1.0, 0, 1) * TYPE.length);
+    $('tx').textContent = TYPE.slice(0, n);
+    $('caret').style.opacity = (n < TYPE.length || Math.sin(tc * 12) > 0) ? 1 : 0;
+    $('send').style.transform = 'scale(' + (1 - .2 * Math.exp(-Math.pow((tc - 1.95) / .08, 2))).toFixed(3) + ')';
+    ['c1', 'c2', 'c3'].forEach(function (id, i) { var d = tc - 2.1 - i * .14, el = $(id); el.style.opacity = clamp(d / .08, 0, 1); el.style.transform = 'translateY(' + ((1 - back(d / .32)) * -60).toFixed(1) + 'px) rotate(' + [-3, 2, -2][i] + 'deg)'; });
+
+    // D: one card flips from question to answer, then the next slides in
+    var td = t - 8;
+    var f = sm((td - .95) / .45), ang = f * Math.PI, sx = Math.abs(Math.cos(ang)), back2 = f > .5;
+    var gone = sm((td - 2.15) / .35);
+    var big = $('big');
+    big.className = 'card' + (back2 ? ' ans' : '');
+    $('bigl').textContent = back2 ? 'CARD 1 · ANSWER' : 'CARD 1 · QUESTION';
+    $('bigt').textContent = back2 ? 'Carbon dioxide' : 'What gas do plants take in?';
+    big.style.transform = 'translateX(' + (gone * -520).toFixed(1) + 'px) rotate(' + (gone * -10).toFixed(1) + 'deg) scaleX(' + Math.max(.02, sx).toFixed(3) + ') scale(' + mix(.8, 1, back((td - .15) / .3)).toFixed(3) + ')';
+    big.style.opacity = clamp((td - .15) / .08, 0, 1);
+    $('nxt').style.opacity = clamp((td - 2.15) / .1, 0, 1);
+    $('nxt').style.transform = 'scale(' + mix(.94, 1, gone).toFixed(3) + ') translateY(' + ((1 - gone) * 12).toFixed(1) + 'px)';
+    $('stk1').style.opacity = $('stk2').style.opacity = clamp((td - .2) / .1, 0, 1) * .55;
+    $('stk2').style.transform = 'translate(14px,14px)';
+
+    // E: name, two facts, follow
+    var te = t - 11;
+    $('ename').style.transform = 'scale(' + mix(.78, 1, back((te - .03) / .3)).toFixed(3) + ')';
+    $('esub').style.opacity = clamp((te - .25) / .1, 0, 1);
+    pop($('f1'), te - .45, .28); pop($('f2'), te - .7, .28);
+    var d = te - 1.0; $('follow').style.opacity = clamp(d / .08, 0, 1);
+    $('follow').style.transform = 'scale(' + (mix(.6, 1, back(d / .32)) * (1 + .02 * Math.sin(te * 6))).toFixed(3) + ') rotate(-1.5deg)';
+    $('enote').style.opacity = sm((te - .9) / .25).toFixed(3);
+  }
+
+  if (!FILM) { var t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % DUR); requestAnimationFrame(loop); })(); }
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+})();
+</script>
+</body>
+</html>
