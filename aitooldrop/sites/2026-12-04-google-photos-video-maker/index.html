@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Google Photos video maker: clips into a finished video</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #FFF4E6; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  var FILM = /film=1/.test(location.search);
+  var cv = document.getElementById('c'), g = cv.getContext('2d');
+  var W = 1080, H = 1920, DUR = 14, BEAT = 0.5;
+  var F = '"Fira Sans", "DM Sans", system-ui, sans-serif';
+  var C = { bg: '#FFF4E6', ink: '#10312E', teal: '#0E7C73', tealD: '#0A5650', coral: '#FF5F4A', sun: '#FFC53D', paper: '#FFFFFF', soft: '#F3E3CC', mute: '#6B7F7B' };
+
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function seg(t, a, b) { return cl((t - a) / (b - a)); }
+  function eo(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function eio(x) { x = cl(x); return x * x * (3 - 2 * x); }
+  function back(x) { x = cl(x); var s = 1.7; x -= 1; return x * x * ((s + 1) * x + s) + 1; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  function font(px, wt) { g.font = (wt || 700) + ' ' + px + 'px ' + F; }
+
+  function wrap(text, maxW) {
+    var out = [], parts = text.split('\n');
+    if (parts.length > 1) { for (var p = 0; p < parts.length; p++) out = out.concat(wrap(parts[p], maxW)); return out; }
+    var words = text.split(' '), lines = [], cur = '';
+    for (var i = 0; i < words.length; i++) {
+      var tryL = cur ? cur + ' ' + words[i] : words[i];
+      if (g.measureText(tryL).width > maxW && cur) { lines.push(cur); cur = words[i]; } else cur = tryL;
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+  function para(text, x, y, px, wt, col, maxW, lh) {
+    font(px, wt); g.fillStyle = col; g.textBaseline = 'top'; g.textAlign = 'left';
+    var ls = wrap(text, maxW);
+    for (var i = 0; i < ls.length; i++) g.fillText(ls[i], x, y + i * px * (lh || 1.14));
+    return y + ls.length * px * (lh || 1.14);
+  }
+
+  // ---- drawn clip scenes (our own simple pictures) ----
+  function clip(kind, x, y, w, h, r, ph) {
+    g.save(); rr(x, y, w, h, r); g.clip();
+    var k = kind % 4, gr;
+    ph = ph || 0;
+    if (k === 0) { // sunset over water
+      gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#FF8A5B'); gr.addColorStop(0.62, '#FFD27A'); gr.addColorStop(0.621, '#2B8C9E'); gr.addColorStop(1, '#17566B');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+      g.fillStyle = '#FFF2C2'; g.beginPath(); g.arc(x + w * (0.5 + 0.04 * ph), y + h * 0.5, w * 0.15, 0, 7); g.fill();
+      g.fillStyle = 'rgba(255,242,194,.55)';
+      for (var i = 0; i < 3; i++) g.fillRect(x + w * (0.36 + i * 0.05), y + h * (0.70 + i * 0.08), w * (0.28 - i * 0.1), h * 0.022);
+    } else if (k === 1) { // mountains
+      gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, '#8FD3F4'); gr.addColorStop(1, '#DFF3FF');
+      g.fillStyle = gr; g.fillRect(x, y, w, h);
+      g.fillStyle = '#5B7FA6'; g.beginPath(); g.moveTo(x - w * 0.1, y + h); g.lineTo(x + w * 0.3, y + h * 0.36); g.lineTo(x + w * 0.7, y + h); g.fill();
+      g.fillStyle = '#3F5F86'; g.beginPath(); g.moveTo(x + w * 0.3, y + h); g.lineTo(x + w * 0.68, y + h * 0.22); g.lineTo(x + w * 1.1, y + h); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.moveTo(x + w * 0.68, y + h * 0.22); g.lineTo(x + w * 0.60, y + h * 0.38); g.lineTo(x + w * 0.68, y + h * 0.34); g.lineTo(x + w * 0.75, y + h * 0.40); g.fill();
+      g.fillStyle = '#FFFFFF'; g.beginPath(); g.ellipse(x + w * (0.22 + 0.06 * ph), y + h * 0.2, w * 0.12, h * 0.04, 0, 0, 7); g.fill();
+    } else if (k === 2) { // birthday cake
+      g.fillStyle = '#FFD9E3'; g.fillRect(x, y, w, h);
+      g.fillStyle = '#FFB4C6'; for (var j = 0; j < 6; j++) { g.beginPath(); g.arc(x + w * (0.1 + j * 0.17), y + h * (0.12 + (j % 2) * 0.08), w * 0.025, 0, 7); g.fill(); }
+      g.fillStyle = '#B5651D'; g.fillRect(x + w * 0.16, y + h * 0.84, w * 0.68, h * 0.04);
+      g.fillStyle = '#FFFFFF'; rr(x + w * 0.24, y + h * 0.56, w * 0.52, h * 0.28, w * 0.03); g.fill();
+      g.fillStyle = '#FF5F8A'; rr(x + w * 0.24, y + h * 0.56, w * 0.52, h * 0.08, w * 0.03); g.fill();
+      g.fillStyle = '#0E7C73'; g.fillRect(x + w * 0.485, y + h * 0.40, w * 0.03, h * 0.16);
+      g.fillStyle = '#FFC53D'; g.beginPath(); g.ellipse(x + w * 0.5, y + h * (0.355 - 0.01 * ph), w * 0.03, h * 0.045, 0, 0, 7); g.fill();
+    } else { // balloons
+      g.fillStyle = '#BFEDE4'; g.fillRect(x, y, w, h);
+      var cols = ['#FF5F4A', '#FFC53D', '#7A5CFA'], bx = [0.3, 0.52, 0.72], by = [0.42, 0.3, 0.46];
+      for (var b = 0; b < 3; b++) {
+        var cx = x + w * bx[b], cy = y + h * (by[b] - 0.03 * ph);
+        g.strokeStyle = '#10312E'; g.lineWidth = Math.max(2, w * 0.006); g.beginPath(); g.moveTo(cx, cy + h * 0.13); g.quadraticCurveTo(cx + w * 0.04, y + h * 0.75, x + w * 0.5, y + h * 0.98); g.stroke();
+        g.fillStyle = cols[b]; g.beginPath(); g.ellipse(cx, cy, w * 0.11, h * 0.135, 0, 0, 7); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.ellipse(cx - w * 0.035, cy - h * 0.05, w * 0.022, h * 0.035, -0.5, 0, 7); g.fill();
+      }
+    }
+    g.restore();
+  }
+  function tile(kind, x, y, w, h, rot, a, ph) {
+    g.save(); g.globalAlpha *= a; g.translate(x + w / 2, y + h / 2); g.rotate(rot);
+    g.shadowColor = 'rgba(16,49,46,.22)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
+    g.fillStyle = C.paper; rr(-w / 2 - 10, -h / 2 - 10, w + 20, h + 20, 30); g.fill();
+    g.shadowColor = 'transparent';
+    clip(kind, -w / 2, -h / 2, w, h, 22, ph);
+    g.restore();
+  }
+  function playBtn(cx, cy, r, a) {
+    g.save(); g.globalAlpha *= a;
+    g.fillStyle = 'rgba(255,255,255,.94)'; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
+    g.fillStyle = C.coral; g.beginPath(); g.moveTo(cx - r * 0.3, cy - r * 0.44); g.lineTo(cx + r * 0.5, cy); g.lineTo(cx - r * 0.3, cy + r * 0.44); g.closePath(); g.fill();
+    g.restore();
+  }
+  // the finished video: cuts to a new clip on every beat
+  function video(t, x, y, w, h, a, showPlay) {
+    var b = Math.floor(t / BEAT + 1e-6), fr = (t / BEAT) - b, pulse = 1 + 0.035 * Math.pow(1 - cl(fr / 0.5), 2);
+    var order = [0, 2, 1, 3];
+    g.save(); g.globalAlpha *= a;
+    g.translate(x + w / 2, y + h / 2); g.scale(pulse, pulse);
+    g.shadowColor = 'rgba(16,49,46,.28)'; g.shadowBlur = 46; g.shadowOffsetY = 18;
+    g.fillStyle = C.ink; rr(-w / 2 - 14, -h / 2 - 14, w + 28, h + 28, 46); g.fill();
+    g.shadowColor = 'transparent';
+    clip(order[b % 4], -w / 2, -h / 2, w, h, 34, fr);
+    var fl = 0.3 * Math.pow(1 - cl(fr / 0.2), 2);
+    if (fl > 0.01) { g.fillStyle = 'rgba(255,255,255,' + fl + ')'; rr(-w / 2, -h / 2, w, h, 34); g.fill(); }
+    // progress bar
+    g.fillStyle = 'rgba(255,255,255,.4)'; rr(-w / 2 + 30, h / 2 - 44, w - 60, 12, 6); g.fill();
+    g.fillStyle = C.paper; rr(-w / 2 + 30, h / 2 - 44, (w - 60) * (((t / BEAT) % 8) / 8), 12, 6); g.fill();
+    if (showPlay) playBtn(0, 0, Math.min(w, h) * 0.13, showPlay);
+    g.restore();
+  }
+  function finger(x, y, press, a) {
+    g.save(); g.globalAlpha *= a;
+    if (press > 0 && press < 1) { g.strokeStyle = 'rgba(255,95,74,' + (1 - press) + ')'; g.lineWidth = 8; g.beginPath(); g.arc(x, y, 34 + press * 60, 0, 7); g.stroke(); }
+    g.fillStyle = 'rgba(16,49,46,.9)'; g.beginPath(); g.arc(x, y, 34, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 7; g.stroke();
+    g.restore();
+  }
+  function tick(cx, cy, r, k) {
+    var s = back(k); if (k <= 0) return;
+    g.save(); g.translate(cx, cy); g.scale(s, s);
+    g.fillStyle = C.coral; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = r * 0.26; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(-r * 0.42, 0); g.lineTo(-r * 0.1, r * 0.34); g.lineTo(r * 0.46, -r * 0.32); g.stroke();
+    g.restore();
+  }
+  function note(cx, cy, s, col) {
+    g.save(); g.translate(cx, cy); g.fillStyle = col; g.strokeStyle = col; g.lineWidth = s * 0.14; g.lineCap = 'round';
+    g.beginPath(); g.ellipse(-s * 0.2, s * 0.4, s * 0.26, s * 0.2, -0.3, 0, 7); g.fill();
+    g.beginPath(); g.moveTo(s * 0.03, s * 0.38); g.lineTo(s * 0.03, -s * 0.5); g.lineTo(s * 0.45, -s * 0.34); g.stroke();
+    g.restore();
+  }
+  function stepHead(n, text, a, dy) {
+    g.save(); g.globalAlpha *= a; g.translate(0, dy);
+    g.fillStyle = C.coral; g.beginPath(); g.arc(128, 222, 62, 0, 7); g.fill();
+    font(78, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 228);
+    para(text, 66, 318, 76, 800, C.ink, 850, 1.12);
+    g.restore();
+  }
+  function illus(a) {
+    g.save(); g.globalAlpha *= a; font(30, 500); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Illustration. Not the real screen.', 66, 1392); g.restore();
+  }
+
+  // ---- scenes ----
+  function s1(t, a) { // result first
+    g.save(); g.globalAlpha *= a;
+    font(40, 700); var lab = 'NEW  ·  DECEMBER 2026', lw = g.measureText(lab).width;
+    g.fillStyle = C.teal; rr(66, 132, lw + 56, 76, 38); g.fill();
+    g.fillStyle = '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(lab, 94, 172);
+    font(92, 800); g.textBaseline = 'top'; g.textAlign = 'left';
+    var y0 = 244, lh = 102;
+    g.fillStyle = C.ink; g.fillText('Google Photos', 66, y0);
+    g.fillText('now turns your', 66, y0 + lh);
+    g.fillText('clips into a', 66, y0 + lh * 2);
+    var fw = g.measureText('finished video').width;
+    g.fillStyle = C.sun; rr(56, y0 + lh * 3 + 50, fw + 20, 46, 10); g.fill();
+    g.fillStyle = C.ink; g.fillText('finished video.', 66, y0 + lh * 3);
+    // finished video, already on screen, and three clips flying into it
+    var vx = 150, vy = 850, vw = 680, vh = 530;
+    video(t, vx, vy, vw, vh, 1, 0);
+    playBtn(vx + vw - 90, vy + 90, 54, 1);
+    var st = [[50, 740, -0.16], [370, 715, 0.06], [660, 750, 0.17]];
+    for (var i = 0; i < 3; i++) {
+      var k = eio(seg(t, 0.15 + i * 0.3, 0.75 + i * 0.3));
+      var x = lerp(st[i][0], vx + vw / 2 - 110, k), y = lerp(st[i][1], vy + vh / 2 - 80, k), sc = lerp(1, 0.55, k);
+      if (k < 1) tile([0, 2, 1][i], x, y, 240 * sc, 180 * sc, st[i][2] * (1 - k), 1 - seg(k, 0.75, 1), 0);
+    }
+    g.restore();
+  }
+  function phone(x, y, w, h) {
+    g.save(); g.shadowColor = 'rgba(16,49,46,.25)'; g.shadowBlur = 50; g.shadowOffsetY = 20;
+    g.fillStyle = C.ink; rr(x, y, w, h, 70); g.fill(); g.restore();
+    g.fillStyle = C.paper; rr(x + 16, y + 16, w - 32, h - 32, 56); g.fill();
+  }
+  function s2(t, a) { // where
+    var lt = t - 2.5;
+    stepHead(1, 'Open Google Photos.\nTap Create, then\nvideo maker.', a, (1 - eo(seg(lt, 0, 0.3))) * 40);
+    g.save(); g.globalAlpha *= a;
+    var px = 200, py = 640, pw = 580, ph = 730;
+    phone(px, py, pw, ph);
+    g.save(); rr(px + 16, py + 16, pw - 32, ph - 32, 56); g.clip();
+    // photo grid
+    for (var i = 0; i < 9; i++) clip(i, px + 44 + (i % 3) * 168, py + 60 + Math.floor(i / 3) * 150, 156, 138, 16, 0);
+    // bottom tabs (our own drawing)
+    var by = py + ph - 150; g.fillStyle = '#FFFFFF'; g.fillRect(px, by - 16, pw, 170);
+    g.fillStyle = C.soft; g.fillRect(px, by - 16, pw, 4);
+    var tabs = ['Photos', 'Albums', 'Create'], tapC = seg(lt, 0.75, 1.05);
+    for (var j = 0; j < 3; j++) {
+      var tx = px + 105 + j * 185, on = (j === 2 && lt > 0.8);
+      if (on) { g.fillStyle = '#FFE3DD'; rr(tx - 80, by + 6, 160, 96, 48); g.fill(); }
+      g.fillStyle = on ? C.coral : C.mute;
+      if (j === 2) { g.fillRect(tx - 5, by + 20, 10, 36); g.fillRect(tx - 18, by + 33, 36, 10); }
+      else { rr(tx - 16, by + 22, 32, 32, 8); g.fill(); }
+      font(30, on ? 800 : 600); g.textAlign = 'center'; g.textBaseline = 'top'; g.fillText(tabs[j], tx, by + 62);
+    }
+    // sheet with "video maker"
+    var sh = eo(seg(lt, 1.15, 1.5));
+    if (sh > 0) {
+      var sy = lerp(py + ph, py + 250, sh);
+      g.fillStyle = 'rgba(16,49,46,' + 0.35 * sh + ')'; g.fillRect(px, py, pw, ph);
+      g.fillStyle = '#FFFFFF'; rr(px + 16, sy, pw - 32, ph, 44); g.fill();
+      font(36, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillText('Create', px + 60, sy + 40);
+      var rows = ['Collage', 'video maker', 'Animation'];
+      for (var r = 0; r < 3; r++) {
+        var ry = sy + 112 + r * 118, hot = (r === 1), tapped = hot && lt > 2.1;
+        g.fillStyle = tapped ? C.coral : (hot ? '#FFE3DD' : '#F4F1EC'); rr(px + 50, ry, pw - 100, 98, 26); g.fill();
+        g.fillStyle = tapped ? '#FFFFFF' : (hot ? C.coral : C.mute);
+        if (hot) { g.beginPath(); g.moveTo(px + 86, ry + 28); g.lineTo(px + 124, ry + 49); g.lineTo(px + 86, ry + 70); g.closePath(); g.fill(); }
+        else { rr(px + 84, ry + 30, 38, 38, 8); g.fill(); }
+        font(hot ? 42 : 36, hot ? 800 : 600); g.fillStyle = tapped ? '#FFFFFF' : (hot ? C.ink : C.mute); g.textBaseline = 'middle'; g.fillText(rows[r], px + 150, ry + 51);
+      }
+    }
+    g.restore();
+    // finger: to Create tab, then to "video maker"
+    var cT = [px + 105 + 370, by + 60], vM = [px + 380, py + 250 + 112 + 118 + 60];
+    var m1 = eio(seg(lt, 0.25, 0.75)), m2 = eio(seg(lt, 1.5, 2.05));
+    var fx = lerp(lerp(820, cT[0], m1), vM[0], m2), fy = lerp(lerp(1500, cT[1], m1), vM[1], m2);
+    finger(fx, fy, lt > 2.05 ? seg(lt, 2.1, 2.5) : tapC, 1);
+    g.restore(); illus(a);
+  }
+  function s3(t, a) { // do
+    var lt = t - 5.5;
+    stepHead(2, 'Pick your clips,\na template and a song.', a, (1 - eo(seg(lt, 0, 0.3))) * 40);
+    g.save(); g.globalAlpha *= a;
+    // clips row
+    var picks = [0.5, 0.85, 1.2], gx = 66, gy = 610, tw = 196, th = 196, gap = 22;
+    for (var i = 0; i < 4; i++) {
+      var x = gx + i * (tw + gap), on = i < 3 && lt > picks[i];
+      g.fillStyle = on ? C.coral : C.paper; rr(x - 8, gy - 8, tw + 16, th + 16, 30); g.fill();
+      clip([0, 2, 1, 3][i], x, gy, tw, th, 22, 0);
+      if (i < 3) tick(x + tw - 30, gy + 32, 28, seg(lt, picks[i], picks[i] + 0.25));
+    }
+    font(34, 700); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    // templates
+    var ta = eo(seg(lt, 1.35, 1.65)), ty = 858 + (1 - ta) * 30;
+    g.save(); g.globalAlpha *= ta;
+    g.fillStyle = C.mute; font(34, 700); g.fillText('TEMPLATE', 66, ty);
+    var tcol = [['#0E7C73', '#BFEDE4'], ['#FF5F4A', '#FFE3DD'], ['#7A5CFA', '#E6E0FF']], tn = ['Calm', 'Party', 'Trip'];
+    for (var j = 0; j < 3; j++) {
+      var cx = 66 + j * 282, on2 = j === 1 && lt > 2.0;
+      g.fillStyle = on2 ? C.ink : C.paper; rr(cx - 8, ty + 52, 276, 176, 30); g.fill();
+      g.fillStyle = tcol[j][1]; rr(cx, ty + 60, 260, 160, 22); g.fill();
+      g.fillStyle = tcol[j][0]; rr(cx + 22, ty + 82, 80, 116, 12); g.fill();
+      font(40, 800); g.fillStyle = tcol[j][0]; g.textBaseline = 'middle'; g.fillText(tn[j], cx + 118, ty + 142); g.textBaseline = 'top';
+      if (j === 1) tick(cx + 232, ty + 86, 26, seg(lt, 2.0, 2.25));
+    }
+    g.restore();
+    // song
+    var sa = eo(seg(lt, 2.3, 2.6)), sy = 1130 + (1 - sa) * 30;
+    g.save(); g.globalAlpha *= sa;
+    g.fillStyle = C.mute; font(34, 700); g.fillText('SOUNDTRACK', 66, sy);
+    var onS = lt > 2.95;
+    g.fillStyle = onS ? C.teal : C.paper; rr(66, sy + 54, 836, 150, 34); g.fill();
+    g.fillStyle = onS ? '#FFFFFF' : C.teal; g.beginPath(); g.arc(150, sy + 129, 50, 0, 7); g.fill();
+    note(152, sy + 124, 50, onS ? C.teal : '#FFFFFF');
+    for (var b = 0; b < 26; b++) { // drawn sound bars
+      var hh = 18 + 62 * Math.abs(Math.sin(b * 1.7 + 0.6) * Math.cos(b * 0.45)) * (onS ? (0.6 + 0.4 * Math.abs(Math.sin(t * 6.283 + b))) : 0.7);
+      g.fillStyle = onS ? 'rgba(255,255,255,.9)' : '#C9D8D5'; rr(236 + b * 24, sy + 129 - hh / 2, 12, hh, 6); g.fill();
+    }
+    g.restore();
+    // finger
+    var pts = [[820, 1480], [gx + 100, gy + 110], [gx + 318, gy + 110], [gx + 536, gy + 110], [66 + 282 + 130, 858 + 150], [520, 1130 + 140]];
+    var tm = [0.15, 0.5, 0.85, 1.2, 2.0, 2.95], fx = pts[0][0], fy = pts[0][1], pr = 0;
+    for (var q = 1; q < pts.length; q++) {
+      var k = eio(seg(lt, tm[q] - 0.3, tm[q])); fx = lerp(fx, pts[q][0], k); fy = lerp(fy, pts[q][1], k);
+      if (lt >= tm[q] && lt < tm[q] + 0.3) pr = seg(lt, tm[q], tm[q] + 0.3);
+    }
+    finger(fx, fy, pr, 1);
+    g.restore(); illus(a);
+  }
+  function s4(t, a) { // what it does + result again, bigger
+    var lt = t - 9;
+    stepHead(3, 'It edits them together,\ncut to the beat.', a, (1 - eo(seg(lt, 0, 0.3))) * 40);
+    g.save(); g.globalAlpha *= a;
+    var k = back(seg(lt, 0.05, 0.5));
+    g.save(); g.translate(490, 950); g.scale(0.7 + 0.3 * k, 0.7 + 0.3 * k); g.translate(-490, -950);
+    video(t, 110, 640, 760, 610, 1, 0);
+    g.restore();
+    // beat timeline
+    var by = 1300, n = 6, bw = 128, b = Math.floor(lt / BEAT + 1e-6);
+    for (var i = 0; i < n; i++) {
+      var x = 66 + i * (bw + 12), on = i === b % n;
+      g.fillStyle = on ? C.coral : C.paper; rr(x - 5, by - 5, bw + 10, 82, 18); g.fill();
+      clip([0, 2, 1, 3][(i + 2) % 4], x, by, bw, 72, 12, 0);
+    }
+    g.restore();
+  }
+  function s5(t, a) { // proof and follow
+    var lt = t - 12;
+    g.save(); g.globalAlpha *= a;
+    video(t, 300, 150, 420, 330, 1, 0);
+    font(92, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Google Photos', 66, 560);
+    g.fillStyle = C.coral; g.fillText('video maker', 66, 662);
+    var facts = ['No editing skills needed', 'Available globally', 'Announced by Google, Dec 2026'];
+    for (var i = 0; i < 3; i++) {
+      var k = eo(seg(lt, 0.2 + i * 0.22, 0.5 + i * 0.22)), y = 830 + i * 118;
+      g.save(); g.globalAlpha *= k; g.translate((1 - k) * -40, 0);
+      tick(104, y + 36, 34, 1); g.globalAlpha = g.globalAlpha;
+      font(52, 700); g.fillStyle = C.ink; g.textBaseline = 'middle'; g.fillText(facts[i], 164, y + 38);
+      g.restore();
+    }
+    var fk = eo(seg(lt, 0.85, 1.15));
+    g.save(); g.globalAlpha *= fk;
+    g.fillStyle = C.teal; rr(66, 1220, 836, 150, 75); g.fill();
+    font(54, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Follow for a new tool every day', 484, 1297);
+    g.restore();
+    g.restore();
+  }
+
+  function render(t) {
+    t = ((t % DUR) + DUR) % DUR;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // soft background shapes
+    g.fillStyle = '#FFE9CF'; g.beginPath(); g.arc(980, 120, 300, 0, 7); g.fill();
+    g.fillStyle = '#E2F3EE'; g.beginPath(); g.arc(60, 1760, 380, 0, 7); g.fill();
+    var cuts = [0, 2.5, 5.5, 9, 12, DUR], sc = [s1, s2, s3, s4, s5], X = 0.22;
+    for (var i = 0; i < 5; i++) {
+      var a = seg(t, cuts[i] - (i ? 0 : 1), cuts[i] + (i ? X : 0)) * (1 - seg(t, cuts[i + 1] - (i === 4 ? 0.25 : 0), cuts[i + 1] + (i === 4 ? 0 : X)));
+      if (i === 0) a = 1 - seg(t, cuts[1], cuts[1] + X);
+      else if (i === 4) a = seg(t, cuts[4], cuts[4] + X) * (1 - seg(t, DUR - 0.25, DUR));
+      else a = seg(t, cuts[i], cuts[i] + X) * (1 - seg(t, cuts[i + 1], cuts[i + 1] + X));
+      if (a > 0.001) sc[i](t, a);
+    }
+    // loop: the first frame fades back in over the last quarter second
+    var back1 = seg(t, DUR - 0.25, DUR); if (back1 > 0.001) s1(0, back1);
+  }
+
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+  if (!FILM) { var t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+  else render(0);
+})();
+</script>
+</body>
+</html>
