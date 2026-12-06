@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adobe removes anything you don't want from a photo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #BFEFD8; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  var FILM = /film=1/.test(location.search);
+  var cv = document.getElementById('c'), g = cv.getContext('2d');
+  var W = 1080, H = 1920, DUR = 11.75;
+  var F = 'Poppins, "Fira Sans", system-ui, sans-serif';
+  var C = { bg: '#BFEFD8', bg2: '#ABE6C9', ink: '#22272B', org: '#FF6A13', orgD: '#D94E00', paper: '#FFFFFF', mute: '#3F6B57' };
+
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function seg(t, a, b) { return cl((t - a) / (b - a)); }
+  function eo(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function eio(x) { x = cl(x); return x * x * (3 - 2 * x); }
+  function back(x) { x = cl(x); var s = 1.9; x -= 1; return x * x * ((s + 1) * x + s) + 1; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  function font(px, wt) { g.font = (wt || 700) + ' ' + px + 'px ' + F; }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---------- the picture: a dog on a lawn, with a red bin behind it ----------
+  // Everything is in a 0..1 box. bin = how visible the bin is (1 = there, 0 = removed).
+  var STROKE = [[0.715, 0.33], [0.875, 0.36], [0.715, 0.41], [0.875, 0.45], [0.72, 0.5], [0.87, 0.54], [0.73, 0.59], [0.865, 0.625]];
+  function strokePos(p) { // point along the brush stroke at progress p
+    var i, L = [], tot = 0, d;
+    for (i = 1; i < STROKE.length; i++) { d = Math.hypot(STROKE[i][0] - STROKE[i - 1][0], STROKE[i][1] - STROKE[i - 1][1]); L.push(d); tot += d; }
+    var want = cl(p) * tot;
+    for (i = 0; i < L.length; i++) { if (want <= L[i]) { var k = want / L[i]; return [lerp(STROKE[i][0], STROKE[i + 1][0], k), lerp(STROKE[i][1], STROKE[i + 1][1], k), i, k]; } want -= L[i]; }
+    return [STROKE[STROKE.length - 1][0], STROKE[STROKE.length - 1][1], L.length - 1, 1];
+  }
+  function scene(x, y, s, bin, paint, paintA, wag) {
+    var X = function (u) { return x + u * s; }, Y = function (v) { return y + v * s; }, gr, i;
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    // sky
+    gr = g.createLinearGradient(0, y, 0, Y(0.3)); gr.addColorStop(0, '#8CCBF2'); gr.addColorStop(1, '#CDEBFA'); g.fillStyle = gr; g.fillRect(x, y, s, s * 0.32);
+    g.fillStyle = 'rgba(255,255,255,.9)';
+    g.beginPath(); g.ellipse(X(0.2), Y(0.1), s * 0.1, s * 0.03, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(X(0.27), Y(0.075), s * 0.07, s * 0.03, 0, 0, 7); g.fill();
+    // fence
+    g.fillStyle = '#C99A62'; g.fillRect(x, Y(0.2), s, s * 0.32);
+    g.fillStyle = '#B5864F'; for (i = 0; i < 11; i++) g.fillRect(X(i * 0.1 - 0.004), Y(0.2), s * 0.008, s * 0.32);
+    g.fillStyle = '#DDB078'; g.fillRect(x, Y(0.2), s, s * 0.014);
+    // lawn
+    gr = g.createLinearGradient(0, Y(0.5), 0, y + s); gr.addColorStop(0, '#5DB85A'); gr.addColorStop(1, '#3E9A46'); g.fillStyle = gr; g.fillRect(x, Y(0.5), s, s * 0.5);
+    g.fillStyle = 'rgba(255,255,255,.07)'; for (i = 0; i < 4; i++) g.fillRect(x, Y(0.5 + i * 0.13), s, s * 0.065);
+    g.fillStyle = 'rgba(20,80,30,.35)'; for (i = 0; i < 46; i++) g.fillRect(X(rnd(i + 100) * 0.98), Y(0.53 + rnd(i + 200) * 0.45), s * 0.004, s * 0.014);
+    g.fillStyle = 'rgba(30,70,30,.28)'; g.fillRect(x, Y(0.5), s, s * 0.012);
+    // the bin (the thing nobody wants in the photo)
+    if (bin > 0.002) {
+      g.save(); g.globalAlpha *= bin;
+      g.fillStyle = 'rgba(20,60,25,.35)'; g.beginPath(); g.ellipse(X(0.8), Y(0.625), s * 0.1, s * 0.018, 0, 0, 7); g.fill();
+      g.fillStyle = '#23262A'; g.beginPath(); g.arc(X(0.745), Y(0.612), s * 0.024, 0, 7); g.fill();
+      g.fillStyle = '#D8362B'; g.beginPath(); g.moveTo(X(0.712), Y(0.365)); g.lineTo(X(0.878), Y(0.365)); g.lineTo(X(0.86), Y(0.62)); g.lineTo(X(0.73), Y(0.62)); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(X(0.725), Y(0.365)); g.lineTo(X(0.762), Y(0.365)); g.lineTo(X(0.768), Y(0.62)); g.lineTo(X(0.74), Y(0.62)); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(X(0.74), Y(0.45), s * 0.11, s * 0.012);
+      g.fillStyle = '#B3261D'; rr(X(0.695), Y(0.33), s * 0.2, s * 0.042, s * 0.012); g.fill();
+      g.fillStyle = '#8F1D16'; rr(X(0.875), Y(0.338), s * 0.03, s * 0.022, s * 0.008); g.fill();
+      g.restore();
+    }
+    // dog (shifted left so the bin is clear of it)
+    var DX = function (u) { return X(u - 0.14); };
+    function furFill(cx, cy, r) { var q = g.createRadialGradient(DX(cx - 0.03), Y(cy - 0.04), 0, DX(cx), Y(cy), s * r); q.addColorStop(0, '#E9B36A'); q.addColorStop(1, '#C4853C'); return q; }
+    function shape(fill, path) { g.beginPath(); path(); g.fillStyle = fill; g.fill(); }
+    g.fillStyle = 'rgba(20,60,25,.32)'; g.beginPath(); g.ellipse(DX(0.5), Y(0.93), s * 0.24, s * 0.028, 0, 0, 7); g.fill();
+    g.save(); g.translate(DX(0.66), Y(0.84)); g.rotate(-0.5 + 0.3 * wag);
+    shape(furFill(0.7, 0.8, 0.1), function () { g.ellipse(s * 0.07, 0, s * 0.085, s * 0.026, 0, 0, 7); }); g.restore();
+    shape(furFill(0.5, 0.76, 0.22), function () { g.moveTo(DX(0.34), Y(0.92)); g.bezierCurveTo(DX(0.3), Y(0.7), DX(0.38), Y(0.56), DX(0.5), Y(0.56)); g.bezierCurveTo(DX(0.62), Y(0.56), DX(0.7), Y(0.7), DX(0.66), Y(0.92)); g.closePath(); });
+    shape('#FBEBD0', function () { g.ellipse(DX(0.5), Y(0.79), s * 0.085, s * 0.12, 0, 0, 7); });
+    shape(furFill(0.42, 0.92, 0.06), function () { g.ellipse(DX(0.42), Y(0.925), s * 0.05, s * 0.028, 0, 0, 7); });
+    shape(furFill(0.58, 0.92, 0.06), function () { g.ellipse(DX(0.58), Y(0.925), s * 0.05, s * 0.028, 0, 0, 7); });
+    shape('#9C6226', function () { g.ellipse(DX(0.345), Y(0.44), s * 0.05, s * 0.11, 0.25, 0, 7); });
+    shape('#9C6226', function () { g.ellipse(DX(0.655), Y(0.44), s * 0.05, s * 0.11, -0.25, 0, 7); });
+    shape(furFill(0.5, 0.43, 0.17), function () { g.ellipse(DX(0.5), Y(0.44), s * 0.145, s * 0.135, 0, 0, 7); });
+    shape('#FBEBD0', function () { g.ellipse(DX(0.5), Y(0.495), s * 0.075, s * 0.058, 0, 0, 7); });
+    shape('#F0718C', function () { g.roundRect(DX(0.48), Y(0.515), s * 0.04, s * 0.055, s * 0.02); });
+    g.fillStyle = '#2A211B'; g.beginPath(); g.ellipse(DX(0.5), Y(0.468), s * 0.026, s * 0.018, 0, 0, 7); g.fill();
+    for (i = -1; i <= 1; i += 2) { g.fillStyle = '#231A14'; g.beginPath(); g.arc(DX(0.5 + i * 0.056), Y(0.41), s * 0.017, 0, 7); g.fill(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.arc(DX(0.5 + i * 0.056 + 0.005), Y(0.405), s * 0.005, 0, 7); g.fill(); }
+    shape('#2F6BE0', function () { g.roundRect(DX(0.415), Y(0.56), s * 0.17, s * 0.03, s * 0.015); });
+    shape('#FFD23F', function () { g.arc(DX(0.5), Y(0.602), s * 0.017, 0, 7); });
+    // the brush paint over the bin
+    if (paint > 0.002 && paintA > 0.002) {
+      var e = strokePos(paint);
+      g.save(); g.globalAlpha *= 0.62 * paintA; g.strokeStyle = C.org; g.lineWidth = s * 0.078; g.beginPath();
+      g.moveTo(X(STROKE[0][0]), Y(STROKE[0][1]));
+      for (i = 1; i <= e[2]; i++) g.lineTo(X(STROKE[i][0]), Y(STROKE[i][1]));
+      g.lineTo(X(e[0]), Y(e[1])); g.stroke(); g.restore();
+    }
+  }
+  function picture(x, y, s, bin, r, wag, frame, paint, paintA) {
+    g.save();
+    g.shadowColor = 'rgba(10,70,45,.3)'; g.shadowBlur = s * 0.06; g.shadowOffsetY = s * 0.022;
+    var b = frame === undefined ? s * 0.022 : frame;
+    g.fillStyle = C.paper; rr(x - b, y - b, s + 2 * b, s + 2 * b, r + b); g.fill();
+    g.shadowColor = 'transparent';
+    rr(x, y, s, s, r); g.clip();
+    scene(x, y, s, bin, paint || 0, paintA === undefined ? 1 : paintA, wag || 0);
+    g.restore();
+  }
+  function brushTip(x, y, a, r) { // the round brush cursor
+    g.save(); g.globalAlpha *= a;
+    g.fillStyle = 'rgba(255,106,19,.35)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 9; g.stroke();
+    g.strokeStyle = C.ink; g.lineWidth = 4; g.beginPath(); g.arc(x, y, r + 6, 0, 7); g.stroke();
+    g.restore();
+  }
+  function star(cx, cy, r, col, rot) {
+    g.save(); g.translate(cx, cy); g.rotate(rot || 0); g.fillStyle = col; g.beginPath();
+    for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, q = i % 2 ? r * 0.32 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function sparkles(cx, cy, R, k) { // burst where the object vanished
+    if (k <= 0 || k >= 1) return;
+    for (var i = 0; i < 8; i++) {
+      var a = i * 0.785 + 0.3, d = R * (0.45 + 0.75 * eo(k)) * (0.85 + 0.3 * rnd(i));
+      g.save(); g.globalAlpha *= 1 - k;
+      star(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 20 + 24 * rnd(i + 5), i % 2 ? C.org : '#FFFFFF', k * 2);
+      g.restore();
+    }
+  }
+  function tag(text, x, y, col, a, alignRight) {
+    if (a <= 0.002) return;
+    g.save(); g.globalAlpha *= a; font(34, 700); var w = g.measureText(text).width + 44;
+    var x0 = alignRight ? x - w : x;
+    g.fillStyle = col; rr(x0, y, w, 60, 30); g.fill();
+    g.fillStyle = '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, x0 + 22, y + 32); g.restore();
+  }
+  function finger(x, y, press, a) {
+    g.save(); g.globalAlpha *= a;
+    if (press > 0 && press < 1) { g.strokeStyle = 'rgba(34,39,43,' + (1 - press) + ')'; g.lineWidth = 9; g.beginPath(); g.arc(x, y, 36 + press * 64, 0, 7); g.stroke(); }
+    g.fillStyle = 'rgba(34,39,43,.92)'; g.beginPath(); g.arc(x, y, 36, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 8; g.stroke();
+    g.restore();
+  }
+  function stepHead(n, l1, l2, a, dy) {
+    g.save(); g.globalAlpha *= a; g.translate(0, dy);
+    g.fillStyle = C.org; g.beginPath(); g.arc(126, 196, 60, 0, 7); g.fill();
+    font(76, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 126, 202);
+    font(72, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(l1, 66, 284); if (l2) g.fillText(l2, 66, 374);
+    g.restore();
+  }
+  function illus(a) {
+    g.save(); g.globalAlpha *= a; font(29, 500); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Illustration. Not the real screen.', 66, 1396); g.restore();
+  }
+  function thumb(t, a) { // the finished clean photo stays in the corner while the steps play
+    g.save(); g.globalAlpha *= a;
+    picture(742, 72, 188, 0, 22, Math.sin(t * 9), 8);
+    tag('RESULT', 936, 272, C.ink, 1, true);
+    g.restore();
+  }
+  var PX = 126, PY = 520, PS = 720; // where the big photo sits in the steps
+  var BINX = PX + PS * 0.79, BINY = PY + PS * 0.48;
+
+  // ---------- scenes ----------
+  function s1(t, a) { // the result first: the bin is already being erased
+    g.save(); g.globalAlpha *= a;
+    font(82, 800); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.ink;
+    g.fillText('Adobe removes', 66, 118);
+    g.fillText("anything you don't", 66, 214);
+    g.fillText('want from a photo.', 66, 310);
+    var fw = g.measureText('Free.').width;
+    g.fillStyle = C.org; rr(52, 416, fw + 36, 108, 24); g.fill();
+    g.fillStyle = '#FFFFFF'; g.fillText('Free.', 70, 424);
+    var gone = eio(seg(t, 0.2, 1.3)), land = seg(t, 1.2, 1.9);
+    var x = 96, y = 600, s = 790;
+    picture(x, y, s, 0.92 * (1 - gone), 46, Math.sin(t * 9), undefined, 1, 0.72 * (1 - gone));
+    brushTip(x + s * 0.865, y + s * 0.625, 1 - seg(t, 0.35, 0.7), 44);
+    sparkles(x + s * 0.79, y + s * 0.48, 190, land);
+    tag('GONE', x + s - 26, y + 26, C.ink, seg(t, 1.25, 1.5), true);
+    g.restore();
+  }
+  function s2(t, a) { // 1. find it, add your photo
+    var lt = t - 2.5, q = 'adobe remove object';
+    stepHead(1, 'Search this.', 'Add your photo.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(t, a);
+    g.save(); g.globalAlpha *= a;
+    // a plain search pill (our own drawing)
+    g.fillStyle = C.paper; rr(66, 500, 870, 112, 56); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 6; rr(66, 500, 870, 112, 56); g.stroke();
+    g.strokeStyle = C.org; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(128, 552, 19, 0, 7); g.stroke(); g.beginPath(); g.moveTo(142, 567); g.lineTo(156, 582); g.stroke();
+    var n = Math.floor(seg(lt, 0.1, 0.75) * q.length), shown = q.slice(0, n);
+    font(54, 700); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, 186, 559);
+    if (n < q.length) { g.fillStyle = C.org; g.fillRect(186 + g.measureText(shown).width + 8, 524, 7, 66); }
+    // drop box
+    g.setLineDash([26, 20]); g.strokeStyle = C.mute; g.lineWidth = 7; rr(126, 668, 690, 690, 46); g.stroke(); g.setLineDash([]);
+    var d = eo(seg(lt, 0.8, 1.35)), py = lerp(420, 698, d), bounce = 1 + 0.05 * Math.sin(Math.PI * seg(lt, 1.35, 1.7));
+    g.save(); g.globalAlpha *= seg(lt, 0.78, 0.95); g.translate(471, py + 315); g.scale(bounce, bounce); g.rotate((1 - d) * -0.12); g.translate(-471, -(py + 315));
+    picture(156, py, 630, 1, 34, 0);
+    g.restore();
+    tag('YOUR PHOTO', 180, 722, 'rgba(34,39,43,.82)', seg(lt, 1.4, 1.6));
+    illus(1);
+    g.restore();
+  }
+  function s3(t, a) { // 2. brush over it
+    var lt = t - 4.5;
+    stepHead(2, 'Brush over what', "you don't want.", a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(t, a);
+    g.save(); g.globalAlpha *= a;
+    var p = eio(seg(lt, 0.4, 1.6));
+    picture(PX, PY, PS, 1, 40, 0, undefined, p, 1);
+    var e = strokePos(p), k = seg(lt, 0.1, 0.4);
+    brushTip(lerp(PX + PS * 0.5, PX + PS * e[0], eio(k)), lerp(PY + PS * 1.05, PY + PS * e[1], eio(k)), seg(lt, 0.05, 0.25), 46);
+    illus(1);
+    g.restore();
+  }
+  function s4(t, a) { // 3. tap Generate, it's gone
+    var lt = t - 6.5;
+    stepHead(3, 'Tap Generate.', "It's gone.", a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    g.save(); g.globalAlpha *= a;
+    var gone = eio(seg(lt, 0.8, 1.6)), land = seg(lt, 1.5, 2.2), sc = 1 + 0.035 * Math.sin(Math.PI * cl(land * 1.6));
+    g.save(); g.translate(PX + PS / 2, PY + PS / 2); g.scale(sc, sc); g.translate(-(PX + PS / 2), -(PY + PS / 2));
+    picture(PX, PY, PS, 1 - gone, 40, Math.sin(t * 9) * gone, undefined, 1, 1 - gone);
+    g.restore();
+    sparkles(BINX, BINY, 180, land);
+    tag('GONE', PX + PS - 24, PY + 24, C.ink, seg(lt, 1.6, 1.85), true);
+    // Generate button
+    var pk = seg(lt, 0.55, 0.85), bs = 1 - 0.08 * Math.sin(Math.PI * pk);
+    g.save(); g.translate(486, 1318); g.scale(bs, bs);
+    g.fillStyle = C.org; rr(-230, -52, 460, 104, 52); g.fill();
+    font(52, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Generate', 0, 4); g.restore();
+    var fk = seg(lt, 0.15, 0.55);
+    finger(lerp(840, 690, eio(fk)), lerp(1430, 1356, eio(fk)), pk, seg(lt, 0.1, 0.3) * (1 - seg(lt, 1.0, 1.25)));
+    illus(1);
+    g.restore();
+  }
+  function s5(t, a) { // before and after, facts from the maker's page, then follow
+    var lt = t - 9;
+    g.save(); g.globalAlpha *= a;
+    picture(76, 150, 370, 1, 30, 0, 12);
+    picture(556, 150, 370, 0, 30, Math.sin(t * 9), 12);
+    tag('BEFORE', 92, 166, 'rgba(34,39,43,.82)', 1);
+    tag('AFTER', 572, 166, C.org, 1);
+    g.fillStyle = C.ink; g.beginPath(); g.arc(501, 335, 46, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(481, 335); g.lineTo(521, 335); g.moveTo(506, 318); g.lineTo(523, 335); g.lineTo(506, 352); g.stroke();
+    font(84, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Adobe Firefly', 66, 590);
+    font(56, 800); g.fillStyle = C.orgD; g.fillText('erases it, fills the gap', 66, 696);
+    var facts = ['Free with an Adobe account', 'Free daily uses, then paid'];
+    for (var i = 0; i < 2; i++) {
+      var k = eo(seg(lt, 0.2 + i * 0.25, 0.5 + i * 0.25)), y = 826 + i * 112;
+      g.save(); g.globalAlpha *= k; g.translate((1 - k) * -40, 0);
+      g.fillStyle = C.ink; g.beginPath(); g.arc(102, y + 34, 32, 0, 7); g.fill();
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = 8; g.beginPath(); g.moveTo(88, y + 35); g.lineTo(98, y + 46); g.lineTo(118, y + 23); g.stroke();
+      font(52, 700); g.fillStyle = C.ink; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(facts[i], 158, y + 37);
+      g.restore();
+    }
+    var fk = back(seg(lt, 0.9, 1.25));
+    g.save(); g.globalAlpha *= seg(lt, 0.9, 1.05); g.translate(501, 1180); g.scale(0.8 + 0.2 * fk, 0.8 + 0.2 * fk);
+    g.fillStyle = C.org; rr(-435, -78, 870, 156, 78); g.fill();
+    font(54, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Follow for one AI tool a day', 0, 4);
+    g.restore();
+    font(34, 700); g.fillStyle = C.mute; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.globalAlpha *= seg(lt, 1.05, 1.3); g.fillText('AI TOOL DROP', 501, 1290);
+    g.restore();
+  }
+
+  function render(t) {
+    t = ((t % DUR) + DUR) % DUR;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // soft mint background: slow drifting round blobs
+    g.fillStyle = C.bg2;
+    for (var b = 0; b < 6; b++) { g.beginPath(); g.arc(120 + rnd(b) * 840 + 24 * Math.sin(t * 0.5 + b), 200 + b * 310 + 18 * Math.cos(t * 0.4 + b * 2), 150 + rnd(b + 9) * 130, 0, 7); g.fill(); }
+    var cuts = [0, 2.5, 4.5, 6.5, 9, DUR], sc = [s1, s2, s3, s4, s5], X = 0.2, a;
+    for (var i = 0; i < 5; i++) {
+      if (i === 0) a = 1 - seg(t, cuts[1], cuts[1] + X);
+      else if (i === 4) a = seg(t, cuts[4], cuts[4] + X) * (1 - seg(t, DUR - 0.25, DUR));
+      else a = seg(t, cuts[i], cuts[i] + X) * (1 - seg(t, cuts[i + 1], cuts[i + 1] + X));
+      if (a > 0.001) sc[i](t, a);
+    }
+    // loop: the first frame fades back in over the last quarter second
+    var back1 = seg(t, DUR - 0.25, DUR); if (back1 > 0.001) s1(0, back1);
+  }
+
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+  if (!FILM) { var t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+  else render(0);
+})();
+</script>
+</body>
+</html>
