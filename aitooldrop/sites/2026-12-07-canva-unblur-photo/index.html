@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Canva fixes a blurry photo</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #BFE3FB; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  var FILM = /film=1/.test(location.search);
+  var cv = document.getElementById('c'), g = cv.getContext('2d');
+  var W = 1080, H = 1920, DUR = 11.75;
+  var F = '"Inter Display", Inter, "Fira Sans", system-ui, sans-serif';
+  var C = { bg: '#BFE3FB', bg2: '#A9D7F6', ink: '#12284C', pink: '#FF4F8B', pinkD: '#D92C6A', paper: '#FFFFFF', mute: '#3E6289' };
+
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function seg(t, a, b) { return cl((t - a) / (b - a)); }
+  function eo(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function eio(x) { x = cl(x); return x * x * (3 - 2 * x); }
+  function back(x) { x = cl(x); var s = 1.9; x -= 1; return x * x * ((s + 1) * x + s) + 1; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  function font(px, wt) { g.font = (wt || 700) + ' ' + px + 'px ' + F; }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---------- the picture: a birthday cake with lit candles (drawn once, sharp, then blurred copies) ----------
+  var S = 800, off = document.createElement('canvas'); off.width = off.height = S;
+  var offB = document.createElement('canvas'); offB.width = offB.height = S;
+  function drawCake(c, fl) { // fl = flame flicker phase
+    var s = S, i, gr, X = function (u) { return u * s; };
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    // wall
+    gr = c.createLinearGradient(0, 0, 0, s * 0.7); gr.addColorStop(0, '#3B2A5C'); gr.addColorStop(1, '#5A3F7E'); c.fillStyle = gr; c.fillRect(0, 0, s, s);
+    // soft lights on the wall
+    var cols = ['#FFD45E', '#FF8FB3', '#7FE0D0', '#FFB86B'];
+    for (i = 0; i < 14; i++) { c.fillStyle = cols[i % 4]; c.globalAlpha = 0.5; c.beginPath(); c.arc(X(0.05 + rnd(i) * 0.9), X(0.3 + rnd(i + 30) * 0.3), s * (0.012 + rnd(i + 60) * 0.012), 0, 7); c.fill(); }
+    c.globalAlpha = 1;
+    // bunting
+    c.strokeStyle = '#F3E9D8'; c.lineWidth = s * 0.006; c.beginPath(); c.moveTo(0, X(0.06)); c.quadraticCurveTo(X(0.5), X(0.2), s, X(0.06)); c.stroke();
+    var word = 'HAPPYBDAY';
+    for (i = 0; i < 9; i++) {
+      var u = 0.1 + i * 0.1, v = 0.06 + 0.28 * u * (1 - u) + 0.004;
+      c.fillStyle = cols[i % 4]; c.beginPath(); c.moveTo(X(u - 0.04), X(v)); c.lineTo(X(u + 0.04), X(v)); c.lineTo(X(u), X(v + 0.095)); c.closePath(); c.fill();
+      c.fillStyle = '#2B1E45'; c.font = '800 ' + (s * 0.042) + 'px ' + F; c.textAlign = 'center'; c.textBaseline = 'top'; c.fillText(word[i], X(u), X(v + 0.008));
+    }
+    // table
+    gr = c.createLinearGradient(0, X(0.8), 0, s); gr.addColorStop(0, '#F7E3C4'); gr.addColorStop(1, '#E2C49A'); c.fillStyle = gr; c.fillRect(0, X(0.8), s, s * 0.2);
+    c.fillStyle = 'rgba(120,80,40,.25)'; c.fillRect(0, X(0.8), s, s * 0.008);
+    // confetti on the table
+    for (i = 0; i < 40; i++) { c.fillStyle = cols[i % 4]; c.save(); c.translate(X(0.03 + rnd(i + 200) * 0.94), X(0.83 + rnd(i + 300) * 0.15)); c.rotate(rnd(i + 400) * 3); c.fillRect(-s * 0.009, -s * 0.004, s * 0.018, s * 0.008); c.restore(); }
+    // plate
+    c.fillStyle = 'rgba(90,60,30,.3)'; c.beginPath(); c.ellipse(X(0.5), X(0.875), s * 0.36, s * 0.035, 0, 0, 7); c.fill();
+    c.fillStyle = '#FFFFFF'; c.beginPath(); c.ellipse(X(0.5), X(0.855), s * 0.36, s * 0.04, 0, 0, 7); c.fill();
+    c.strokeStyle = '#C9D6E6'; c.lineWidth = s * 0.005; c.beginPath(); c.ellipse(X(0.5), X(0.855), s * 0.31, s * 0.03, 0, 0, 7); c.stroke();
+    // cake body
+    gr = c.createLinearGradient(X(0.24), 0, X(0.76), 0); gr.addColorStop(0, '#E9A45F'); gr.addColorStop(0.5, '#F6C283'); gr.addColorStop(1, '#D98F4A');
+    c.fillStyle = gr; c.beginPath(); c.moveTo(X(0.24), X(0.56)); c.lineTo(X(0.24), X(0.845)); c.quadraticCurveTo(X(0.5), X(0.885), X(0.76), X(0.845)); c.lineTo(X(0.76), X(0.56)); c.closePath(); c.fill();
+    // jam layer
+    c.strokeStyle = '#C2274F'; c.lineWidth = s * 0.016; c.beginPath(); c.moveTo(X(0.243), X(0.735)); c.quadraticCurveTo(X(0.5), X(0.775), X(0.757), X(0.735)); c.stroke();
+    // frosting top with drips
+    c.fillStyle = '#FFF4F7'; c.beginPath(); c.ellipse(X(0.5), X(0.56), s * 0.262, s * 0.05, 0, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(X(0.238), X(0.56));
+    var drips = [0.07, 0.11, 0.05, 0.13, 0.08, 0.12, 0.06, 0.1];
+    for (i = 0; i < 8; i++) { var x0 = 0.238 + i * 0.0655, x1 = x0 + 0.0655; c.lineTo(X(x0), X(0.585 + drips[i])); c.quadraticCurveTo(X((x0 + x1) / 2), X(0.625 + drips[i]), X(x1), X(0.585 + drips[i])); }
+    c.lineTo(X(0.762), X(0.56)); c.closePath(); c.fill();
+    // sprinkles on the frosting
+    for (i = 0; i < 46; i++) { c.fillStyle = ['#FF4F8B', '#2F6BE0', '#FFB300', '#22B8A0'][i % 4]; c.save(); c.translate(X(0.28 + rnd(i + 500) * 0.44), X(0.535 + rnd(i + 600) * 0.07)); c.rotate(rnd(i + 700) * 3); c.fillRect(-s * 0.011, -s * 0.0035, s * 0.022, s * 0.007); c.restore(); }
+    // candles with stripes and flames
+    for (i = 0; i < 5; i++) {
+      var cx = 0.34 + i * 0.08, top = 0.36 + (i % 2) * 0.02, bot = 0.545 + 0.012 * Math.sin(i * 1.4);
+      c.fillStyle = ['#7FE0D0', '#FFD45E', '#FF8FB3', '#FFD45E', '#7FE0D0'][i]; c.fillRect(X(cx - 0.014), X(top), s * 0.028, X(bot - top));
+      c.save(); c.beginPath(); c.rect(X(cx - 0.014), X(top), s * 0.028, X(bot - top)); c.clip();
+      c.strokeStyle = '#FFFFFF'; c.lineWidth = s * 0.008; for (var k = 0; k < 9; k++) { c.beginPath(); c.moveTo(X(cx - 0.03), X(top + k * 0.03 + 0.02)); c.lineTo(X(cx + 0.03), X(top + k * 0.03 - 0.01)); c.stroke(); }
+      c.restore();
+      c.strokeStyle = '#33264D'; c.lineWidth = s * 0.004; c.beginPath(); c.moveTo(X(cx), X(top)); c.lineTo(X(cx), X(top - 0.018)); c.stroke();
+      var wob = Math.sin(fl * 7 + i * 1.9) * 0.006, fy = top - 0.055;
+      gr = c.createRadialGradient(X(cx), X(fy), 0, X(cx), X(fy), s * 0.09); gr.addColorStop(0, 'rgba(255,220,120,.55)'); gr.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = gr; c.beginPath(); c.arc(X(cx), X(fy), s * 0.09, 0, 7); c.fill();
+      c.fillStyle = '#FFB020'; c.beginPath(); c.moveTo(X(cx + wob), X(top - 0.1)); c.quadraticCurveTo(X(cx + 0.03), X(top - 0.04), X(cx), X(top - 0.018)); c.quadraticCurveTo(X(cx - 0.03), X(top - 0.04), X(cx + wob), X(top - 0.1)); c.fill();
+      c.fillStyle = '#FFF3B0'; c.beginPath(); c.ellipse(X(cx), X(top - 0.04), s * 0.008, s * 0.018, 0, 0, 7); c.fill();
+    }
+  }
+  function prep(t) { // sharp copy + strongly blurred copy for this frame
+    var c = off.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.filter = 'none'; drawCake(c, t);
+    var b = offB.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.filter = 'none'; b.fillStyle = '#6B5378'; b.fillRect(0, 0, S, S);
+    b.filter = 'blur(15px)'; b.drawImage(off, -30, -30, S + 60, S + 60); b.filter = 'none';
+  }
+  // sharp = fraction of the photo (from the left) that is already sharp; line = show the sweep line
+  function picture(x, y, s, sharp, r, frame, line) {
+    g.save();
+    g.shadowColor = 'rgba(18,40,76,.3)'; g.shadowBlur = s * 0.06; g.shadowOffsetY = s * 0.022;
+    var b = frame === undefined ? s * 0.022 : frame;
+    g.fillStyle = C.paper; rr(x - b, y - b, s + 2 * b, s + 2 * b, r + b); g.fill();
+    g.shadowColor = 'transparent';
+    rr(x, y, s, s, r); g.clip();
+    if (sharp < 0.999) g.drawImage(offB, x, y, s, s);
+    if (sharp > 0.001) { g.save(); g.beginPath(); g.rect(x, y, s * sharp, s); g.clip(); g.drawImage(off, x, y, s, s); g.restore(); }
+    if (line && sharp > 0.001 && sharp < 0.999) {
+      var lx = x + s * sharp, gr = g.createLinearGradient(lx - s * 0.09, 0, lx, 0);
+      gr.addColorStop(0, 'rgba(255,79,139,0)'); gr.addColorStop(1, 'rgba(255,79,139,.45)'); g.fillStyle = gr; g.fillRect(lx - s * 0.09, y, s * 0.09, s);
+      g.fillStyle = '#FFFFFF'; g.fillRect(lx - 7, y, 14, s); g.fillStyle = C.pink; g.fillRect(lx - 4, y, 8, s);
+    }
+    g.restore();
+    if (line && sharp > 0.001 && sharp < 0.999) { // handle on the sweep line
+      var hx = x + s * sharp, hy = y + s * 0.5;
+      g.fillStyle = C.pink; g.beginPath(); g.arc(hx, hy, s * 0.045, 0, 7); g.fill(); g.strokeStyle = '#FFFFFF'; g.lineWidth = 7; g.stroke();
+      g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(hx - s * 0.012, hy - s * 0.016); g.lineTo(hx + s * 0.012, hy); g.lineTo(hx - s * 0.012, hy + s * 0.016); g.stroke();
+    }
+  }
+  function star(cx, cy, r, col, rot) {
+    g.save(); g.translate(cx, cy); g.rotate(rot || 0); g.fillStyle = col; g.beginPath();
+    for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, q = i % 2 ? r * 0.32 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function sparkles(cx, cy, R, k) {
+    if (k <= 0 || k >= 1) return;
+    for (var i = 0; i < 8; i++) {
+      var a = i * 0.785 + 0.3, d = R * (0.45 + 0.75 * eo(k)) * (0.85 + 0.3 * rnd(i));
+      g.save(); g.globalAlpha *= 1 - k;
+      star(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 22 + 26 * rnd(i + 5), i % 2 ? C.pink : '#FFFFFF', k * 2);
+      g.restore();
+    }
+  }
+  function tag(text, x, y, col, a, alignRight) {
+    if (a <= 0.002) return;
+    g.save(); g.globalAlpha *= a; font(34, 800); var w = g.measureText(text).width + 44;
+    var x0 = alignRight ? x - w : x;
+    g.fillStyle = col; rr(x0, y, w, 60, 30); g.fill();
+    g.fillStyle = '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, x0 + 22, y + 31); g.restore();
+  }
+  function stepHead(n, l1, l2, a, dy) {
+    g.save(); g.globalAlpha *= a; g.translate(0, dy);
+    g.fillStyle = C.pink; g.beginPath(); g.arc(126, 196, 60, 0, 7); g.fill();
+    font(76, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 126, 200);
+    font(74, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(l1, 66, 284); if (l2) g.fillText(l2, 66, 374);
+    g.restore();
+  }
+  function illus(a) {
+    g.save(); g.globalAlpha *= a; font(29, 500); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Illustration. Not the real screen.', 66, 1396); g.restore();
+  }
+  function thumb(a) { // the finished sharp photo stays in the corner while the steps play
+    g.save(); g.globalAlpha *= a;
+    picture(742, 72, 188, 1, 22, 8);
+    tag('RESULT', 936, 272, C.ink, 1, true);
+    g.restore();
+  }
+  var PX = 126, PY = 520, PS = 720;
+
+  // ---------- scenes ----------
+  function s1(t, a) { // the result first: the photo is already half sharp and finishing
+    g.save(); g.globalAlpha *= a;
+    font(104, 800); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.ink;
+    g.fillText('Canva fixes', 66, 122);
+    g.fillText('a blurry photo.', 66, 240);
+    font(88, 800); var fw = g.measureText('Free.').width;
+    g.fillStyle = C.pink; rr(58, 384, fw + 48, 122, 28); g.fill();
+    g.fillStyle = '#FFFFFF'; g.fillText('Free.', 82, 398);
+    var sh = lerp(0.5, 1, eio(seg(t, 0.15, 1.15))), land = seg(t, 1.1, 1.8);
+    var x = 96, y = 590, s = 790;
+    picture(x, y, s, sh, 46, undefined, true);
+    tag('BLURRY', x + s - 26, y + s - 86, 'rgba(18,40,76,.85)', 1 - seg(t, 0.75, 1.0), true);
+    tag('SHARP', x + 26, y + s - 86, C.pink, 1);
+    sparkles(x + s * 0.5, y + s * 0.45, 330, land);
+    g.restore();
+  }
+  function s2(t, a) { // 1. find it, add your photo
+    var lt = t - 2.5, q = 'canva unblur image';
+    stepHead(1, 'Search this.', 'Add your photo.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a);
+    g.save(); g.globalAlpha *= a;
+    g.fillStyle = C.paper; rr(66, 500, 870, 112, 56); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 6; rr(66, 500, 870, 112, 56); g.stroke();
+    g.strokeStyle = C.pink; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(128, 552, 19, 0, 7); g.stroke(); g.beginPath(); g.moveTo(142, 567); g.lineTo(156, 582); g.stroke();
+    var n = Math.floor(seg(lt, 0.1, 0.75) * q.length), shown = q.slice(0, n);
+    font(56, 700); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, 186, 557);
+    if (n < q.length) { g.fillStyle = C.pink; g.fillRect(186 + g.measureText(shown).width + 8, 524, 7, 66); }
+    g.setLineDash([26, 20]); g.strokeStyle = C.mute; g.lineWidth = 7; rr(126, 668, 690, 690, 46); g.stroke(); g.setLineDash([]);
+    var d = eo(seg(lt, 0.8, 1.35)), py = lerp(420, 698, d), bounce = 1 + 0.05 * Math.sin(Math.PI * seg(lt, 1.35, 1.7));
+    g.save(); g.globalAlpha *= seg(lt, 0.78, 0.95); g.translate(471, py + 315); g.scale(bounce, bounce); g.rotate((1 - d) * -0.12); g.translate(-471, -(py + 315));
+    picture(156, py, 630, 0, 34);
+    g.restore();
+    tag('YOUR BLURRY PHOTO', 180, 1244, 'rgba(18,40,76,.85)', seg(lt, 1.4, 1.6));
+    illus(1);
+    g.restore();
+  }
+  function s3(t, a) { // 2. Canva's Image Upscaler starts on it
+    var lt = t - 4.5;
+    stepHead(2, "Canva's Image", 'Upscaler unblurs it.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a);
+    g.save(); g.globalAlpha *= a;
+    var sh = 0.42 * eio(seg(lt, 0.5, 2.0));
+    picture(PX, PY, PS, sh, 40, undefined, true);
+    // working pill under the photo
+    var pk = seg(lt, 0.25, 0.5);
+    g.save(); g.globalAlpha *= pk; g.translate(486, 1318);
+    g.fillStyle = C.ink; rr(-250, -50, 500, 100, 50); g.fill();
+    for (var i = 0; i < 3; i++) { g.fillStyle = C.pink; g.globalAlpha = a * pk * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(lt * 9 - i * 1.1))); g.beginPath(); g.arc(-190 + i * 34, 0, 11, 0, 7); g.fill(); }
+    g.globalAlpha = a * pk; font(46, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('Unblurring', -70, 3);
+    g.restore();
+    illus(1);
+    g.restore();
+  }
+  function s4(t, a) { // 3. it comes back sharp
+    var lt = t - 6.5;
+    stepHead(3, 'It comes back', 'sharp.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    g.save(); g.globalAlpha *= a;
+    var sh = lerp(0.42, 1, eio(seg(lt, 0.0, 1.1))), land = seg(lt, 1.05, 1.8), sc = 1 + 0.04 * Math.sin(Math.PI * cl(land * 1.6));
+    g.save(); g.translate(PX + PS / 2, PY + PS / 2 + 30); g.scale(sc * 1.06, sc * 1.06); g.translate(-(PX + PS / 2), -(PY + PS / 2));
+    picture(PX, PY, PS, sh, 40, undefined, true);
+    g.restore();
+    sparkles(PX + PS / 2, PY + PS / 2, 330, land);
+    tag('SHARP', PX + 6, PY + PS - 40, C.pink, seg(lt, 1.05, 1.3));
+    illus(1);
+    g.restore();
+  }
+  function s5(t, a) { // before and after, facts from the maker's page, then follow
+    var lt = t - 9;
+    g.save(); g.globalAlpha *= a;
+    picture(76, 150, 370, 0, 30, 12);
+    picture(556, 150, 370, 1, 30, 12);
+    tag('BEFORE', 92, 166, 'rgba(18,40,76,.85)', 1);
+    tag('AFTER', 572, 166, C.pink, 1);
+    g.fillStyle = C.ink; g.beginPath(); g.arc(501, 335, 46, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 10; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(481, 335); g.lineTo(521, 335); g.moveTo(506, 318); g.lineTo(523, 335); g.lineTo(506, 352); g.stroke();
+    font(88, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Canva', 66, 590);
+    font(58, 800); g.fillStyle = C.pinkD; g.fillText('AI unblur image tool', 66, 700);
+    var facts = ['Free on Canva', 'No watermark'];
+    for (var i = 0; i < 2; i++) {
+      var k = eo(seg(lt, 0.2 + i * 0.25, 0.5 + i * 0.25)), y = 826 + i * 112;
+      g.save(); g.globalAlpha *= k; g.translate((1 - k) * -40, 0);
+      g.fillStyle = C.ink; g.beginPath(); g.arc(102, y + 34, 32, 0, 7); g.fill();
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = 8; g.beginPath(); g.moveTo(88, y + 35); g.lineTo(98, y + 46); g.lineTo(118, y + 23); g.stroke();
+      font(56, 700); g.fillStyle = C.ink; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(facts[i], 158, y + 36);
+      g.restore();
+    }
+    var fk = back(seg(lt, 0.9, 1.25));
+    g.save(); g.globalAlpha *= seg(lt, 0.9, 1.05); g.translate(501, 1180); g.scale(0.8 + 0.2 * fk, 0.8 + 0.2 * fk);
+    g.fillStyle = C.pink; rr(-435, -78, 870, 156, 78); g.fill();
+    font(54, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Follow for one AI tool a day', 0, 3);
+    g.restore();
+    font(34, 800); g.fillStyle = C.mute; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.globalAlpha *= seg(lt, 1.05, 1.3); g.fillText('AI TOOL DROP', 501, 1290);
+    g.restore();
+  }
+
+  function render(t) {
+    t = ((t % DUR) + DUR) % DUR;
+    prep(t);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // sky blue background: slow diagonal bands
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-0.35); g.fillStyle = C.bg2;
+    for (var b = -6; b < 7; b++) g.fillRect(-1400, b * 300 + ((t * 14) % 300), 2800, 120);
+    g.restore();
+    var cuts = [0, 2.5, 4.5, 6.5, 9, DUR], sc = [s1, s2, s3, s4, s5], X = 0.2, a;
+    for (var i = 0; i < 5; i++) {
+      if (i === 0) a = 1 - seg(t, cuts[1], cuts[1] + X);
+      else if (i === 4) a = seg(t, cuts[4], cuts[4] + X) * (1 - seg(t, DUR - 0.25, DUR));
+      else a = seg(t, cuts[i], cuts[i] + X) * (1 - seg(t, cuts[i + 1], cuts[i + 1] + X));
+      if (a > 0.001) sc[i](t, a);
+    }
+    var back1 = seg(t, DUR - 0.25, DUR); if (back1 > 0.001) s1(0, back1);
+  }
+
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+  if (!FILM) { var t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+  else render(0);
+})();
+</script>
+</body>
+</html>
