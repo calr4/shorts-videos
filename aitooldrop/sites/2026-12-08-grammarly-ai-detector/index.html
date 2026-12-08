@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grammarly checks if text was written by AI</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #E3DAFB; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  var FILM = /film=1/.test(location.search);
+  var cv = document.getElementById('c'), g = cv.getContext('2d');
+  var W = 1080, H = 1920, DUR = 11.75;
+  var F = '"DM Sans", Inter, "Fira Sans", system-ui, sans-serif';
+  var FS = 'Gelasio, "Crimson Text", Georgia, serif';
+  var C = { bg: '#E3DAFB', bg2: '#D6CAF7', ink: '#2A0F5C', lime: '#B4F03C', limeD: '#4E7A00', paper: '#FFFFFF', mute: '#6B5A94', track: '#CFC2F2' };
+  var PCT = 62; // invented example number
+
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function seg(t, a, b) { return cl((t - a) / (b - a)); }
+  function eo(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function eio(x) { x = cl(x); return x * x * (3 - 2 * x); }
+  function back(x) { x = cl(x); var s = 1.9; x -= 1; return x * x * ((s + 1) * x + s) + 1; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  function font(px, wt) { g.font = (wt || 700) + ' ' + px + 'px ' + F; }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---------- the page: an invented paragraph. Sentences marked 1 get highlighted. ----------
+  var SENT = [
+    ['My Weekend at the Lake', 2],
+    ['We left before sunrise and my little brother slept the whole drive.', 0],
+    ['The lake stands as a testament to the timeless beauty of the natural world.', 1],
+    ['Its tranquil waters offer a profound sense of calm and renewal to every visitor.', 1],
+    ['Dad burned the pancakes again, so we ate cereal out of mugs.', 0],
+    ['In conclusion, the experience highlights the importance of cherishing meaningful moments together.', 1],
+    ['Overall, it was a truly unforgettable journey filled with joy and wonder.', 1]
+  ];
+  var PW = 520, PH = 660, LH = 39, PADX = 38, layout = null, total = 0;
+  function build() {
+    g.font = '400 27px ' + FS;
+    var words = [], x = PADX, y = 128, sp = g.measureText(' ').width, i, j;
+    for (i = 1; i < SENT.length; i++) {
+      var ws = SENT[i][0].split(' ');
+      for (j = 0; j < ws.length; j++) {
+        var w = g.measureText(ws[j]).width;
+        if (x + w > PW - PADX) { x = PADX; y += LH; }
+        words.push({ s: ws[j], x: x, y: y, w: w, f: SENT[i][1], sp: sp });
+        x += w + sp;
+      }
+    }
+    layout = words; total = words.length;
+  }
+  // p = fraction of the text already scanned; line = show the scan line
+  function page(x, y, sc, p, line) {
+    if (!layout) build();
+    g.save(); g.translate(x, y); g.scale(sc, sc);
+    g.shadowColor = 'rgba(42,15,92,.28)'; g.shadowBlur = 40; g.shadowOffsetY = 16;
+    g.fillStyle = C.paper; rr(0, 0, PW, PH, 26); g.fill(); g.shadowColor = 'transparent';
+    g.fillStyle = C.ink; g.font = '700 36px ' + FS; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillText(SENT[0][0], PADX, 74);
+    g.fillStyle = C.track; g.fillRect(PADX, 92, 150, 5);
+    var n = Math.floor(p * total + 0.0001), i, wd;
+    g.fillStyle = C.lime;
+    for (i = 0; i < n; i++) { wd = layout[i]; if (wd.f) { var nx = layout[i + 1], ext = (nx && nx.f && nx.y === wd.y && i + 1 < n) ? wd.sp + 1 : 3; g.fillRect(wd.x - 3, wd.y - 27, wd.w + 3 + ext, 35); } }
+    g.font = '400 27px ' + FS; g.fillStyle = '#2B2340';
+    for (i = 0; i < total; i++) { wd = layout[i]; g.fillText(wd.s, wd.x, wd.y); }
+    if (line && n > 0 && n < total) {
+      var ly = layout[n].y + 10;
+      var gr = g.createLinearGradient(0, ly - 70, 0, ly); gr.addColorStop(0, 'rgba(180,240,60,0)'); gr.addColorStop(1, 'rgba(180,240,60,.4)');
+      g.save(); rr(0, 0, PW, PH, 26); g.clip(); g.fillStyle = gr; g.fillRect(0, ly - 70, PW, 70); g.fillStyle = C.ink; g.fillRect(0, ly - 3, PW, 6); g.restore();
+    }
+    g.restore();
+  }
+  // the dial: k = 0..1 of the final example number
+  function dial(cx, cy, R, k, small) {
+    var v = Math.round(PCT * k), th = R * 0.2;
+    g.save();
+    g.shadowColor = 'rgba(42,15,92,.25)'; g.shadowBlur = R * 0.3; g.shadowOffsetY = R * 0.1;
+    g.fillStyle = C.ink; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill(); g.shadowColor = 'transparent';
+    g.lineCap = 'round'; g.lineWidth = th;
+    g.strokeStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.arc(cx, cy, R - th * 0.95, 0, 7); g.stroke();
+    if (v > 0) { g.strokeStyle = C.lime; g.beginPath(); g.arc(cx, cy, R - th * 0.95, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (PCT * k) / 100); g.stroke(); }
+    g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; font(R * 0.62, 800);
+    g.fillText(v + '%', cx, cy + R * 0.03);
+    g.restore();
+    if (!small) {
+      font(40, 800); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'top';
+      g.fillText('looks', cx, cy + R + 26); g.fillText('AI-written', cx, cy + R + 74);
+    }
+  }
+  function star(cx, cy, r, col, rot) {
+    g.save(); g.translate(cx, cy); g.rotate(rot || 0); g.fillStyle = col; g.beginPath();
+    for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, q = i % 2 ? r * 0.32 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function sparkles(cx, cy, R, k) {
+    if (k <= 0 || k >= 1) return;
+    for (var i = 0; i < 8; i++) {
+      var a = i * 0.785 + 0.3, d = R * (0.75 + 0.75 * eo(k)) * (0.85 + 0.3 * rnd(i));
+      g.save(); g.globalAlpha *= 1 - k;
+      star(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 18 + 22 * rnd(i + 5), i % 2 ? C.lime : C.ink, k * 2);
+      g.restore();
+    }
+  }
+  function tag(text, x, y, col, a, alignRight, tcol) {
+    if (a <= 0.002) return;
+    g.save(); g.globalAlpha *= a; font(34, 800); var w = g.measureText(text).width + 44;
+    var x0 = alignRight ? x - w : x;
+    g.fillStyle = col; rr(x0, y, w, 60, 30); g.fill();
+    g.fillStyle = tcol || '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, x0 + 22, y + 31); g.restore();
+  }
+  function stepHead(n, l1, l2, a, dy) {
+    g.save(); g.globalAlpha *= a; g.translate(0, dy);
+    g.fillStyle = C.ink; g.beginPath(); g.arc(126, 196, 60, 0, 7); g.fill();
+    font(76, 800); g.fillStyle = C.lime; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 126, 200);
+    font(76, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(l1, 66, 284); if (l2) g.fillText(l2, 66, 376);
+    g.restore();
+  }
+  function illus(a) {
+    g.save(); g.globalAlpha *= a; font(29, 500); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Illustration. Not the real screen. Example text and number.', 66, 1396); g.restore();
+  }
+  function thumb(a) { // the finished result stays in the corner while the steps play
+    g.save(); g.globalAlpha *= a;
+    dial(840, 160, 92, 1, true);
+    tag('RESULT', 936, 264, C.lime, 1, true, C.ink);
+    g.restore();
+  }
+
+  // ---------- scenes ----------
+  function s1(t, a) { // the result first: the page is already half highlighted, the dial is counting
+    g.save(); g.globalAlpha *= a;
+    font(92, 800); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.ink;
+    g.fillText('Grammarly checks', 66, 122);
+    g.fillText('if text was written', 66, 226);
+    g.fillText('by AI.', 66, 330);
+    var bw = g.measureText('by AI. ').width, fw = g.measureText('Free.').width;
+    g.fillStyle = C.lime; rr(66 + bw, 326, fw + 44, 112, 26); g.fill();
+    g.fillStyle = C.ink; g.fillText('Free.', 66 + bw + 22, 330);
+    var p = lerp(0.5, 1, eio(seg(t, 0.12, 1.1))), land = seg(t, 1.08, 1.8);
+    page(66, 520, 1.2, p, true);
+    var pop = 1 + 0.07 * Math.sin(Math.PI * cl(land * 1.8));
+    g.save(); g.translate(826, 800); g.scale(pop, pop); g.translate(-826, -800);
+    dial(826, 800, 122, p);
+    g.restore();
+    sparkles(826, 800, 130, land);
+    tag('AI SCAN', 826 - 82, 1070, C.ink, 1);
+    g.restore();
+  }
+  var BX = 126, BY = 668; // paste box
+  function s2(t, a) { // 1. find it, paste your text
+    var lt = t - 2.5, q = 'grammarly ai detector';
+    stepHead(1, 'Search this.', 'Paste your text.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a);
+    g.save(); g.globalAlpha *= a;
+    g.fillStyle = C.paper; rr(66, 500, 870, 112, 56); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 6; rr(66, 500, 870, 112, 56); g.stroke();
+    g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(128, 552, 19, 0, 7); g.stroke(); g.beginPath(); g.moveTo(142, 567); g.lineTo(156, 582); g.stroke();
+    var n = Math.floor(seg(lt, 0.1, 0.75) * q.length), shown = q.slice(0, n);
+    font(56, 700); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, 186, 557);
+    if (n < q.length) { g.fillStyle = C.limeD; g.fillRect(186 + g.measureText(shown).width + 8, 524, 7, 66); }
+    g.setLineDash([26, 20]); g.strokeStyle = C.mute; g.lineWidth = 7; rr(BX, BY, 690, 630, 46); g.stroke(); g.setLineDash([]);
+    var d = eo(seg(lt, 0.8, 1.35)), py = lerp(430, BY + 28, d), bounce = 1 + 0.05 * Math.sin(Math.PI * seg(lt, 1.35, 1.7));
+    g.save(); g.globalAlpha *= seg(lt, 0.78, 0.95); g.translate(471, py + 287); g.scale(bounce, bounce); g.rotate((1 - d) * -0.1); g.translate(-471, -(py + 287));
+    page(471 - 0.87 * PW / 2, py, 0.87, 0);
+    g.restore();
+    tag('YOUR TEXT', 126, BY + 648, C.ink, seg(lt, 1.4, 1.6));
+    illus(1);
+    g.restore();
+  }
+  function s3(t, a) { // 2. click Scan for AI
+    var lt = t - 4.5;
+    stepHead(2, 'Click', 'Scan for AI.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a);
+    g.save(); g.globalAlpha *= a;
+    var tapT = 0.95, press = seg(lt, tapT, tapT + 0.08) * (1 - seg(lt, tapT + 0.12, tapT + 0.3));
+    var p = 0.3 * eio(seg(lt, tapT + 0.15, 2.0));
+    page(66, 520, 1.0, p, true);
+    // the button
+    var bx = 770, by = 800, bs = 1 - 0.06 * press;
+    g.save(); g.translate(bx, by); g.scale(bs, bs);
+    g.shadowColor = 'rgba(42,15,92,.3)'; g.shadowBlur = 30; g.shadowOffsetY = 12 * (1 - press);
+    g.fillStyle = C.ink; rr(-172, -62, 344, 124, 62); g.fill(); g.shadowColor = 'transparent';
+    font(48, 800); g.fillStyle = C.lime; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Scan for AI', 0, 3);
+    g.restore();
+    // ripple and finger dot
+    var rp = seg(lt, tapT, tapT + 0.55);
+    if (rp > 0 && rp < 1) { g.save(); g.globalAlpha *= 1 - rp; g.strokeStyle = C.limeD; g.lineWidth = 8; g.beginPath(); g.arc(bx + 96, by + 66, 60 + 120 * eo(rp), 0, 7); g.stroke(); g.restore(); }
+    var fk = eo(seg(lt, 0.35, tapT)), fx = lerp(900, bx + 96, fk), fy = lerp(1150, by + 66, fk), fa = seg(lt, 0.3, 0.45) * (1 - seg(lt, tapT + 0.45, tapT + 0.7));
+    g.save(); g.globalAlpha *= fa; g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = C.ink; g.lineWidth = 7;
+    g.beginPath(); g.arc(fx, fy, 40 - 7 * press, 0, 7); g.fill(); g.stroke(); g.restore();
+    illus(1);
+    g.restore();
+  }
+  function s4(t, a) { // 3. it shows the percentage
+    var lt = t - 6.5;
+    stepHead(3, 'It shows what %', 'looks AI-written.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    g.save(); g.globalAlpha *= a;
+    var p = lerp(0.3, 1, eio(seg(lt, 0.0, 1.1))), land = seg(lt, 1.08, 1.8);
+    page(66, 520, 1.2, p, true);
+    var pop = 1 + 0.08 * Math.sin(Math.PI * cl(land * 1.8));
+    g.save(); g.translate(826, 800); g.scale(pop, pop); g.translate(-826, -800);
+    dial(826, 800, 122, p);
+    g.restore();
+    sparkles(826, 800, 130, land);
+    tag('EXAMPLE', 826 - 88, 1070, C.ink, seg(lt, 1.05, 1.3));
+    illus(1);
+    g.restore();
+  }
+  function s5(t, a) { // the result, facts from the maker's page, then follow
+    var lt = t - 9;
+    g.save(); g.globalAlpha *= a;
+    page(66, 140, 0.62, 1);
+    dial(690, 320, 150, 1, true);
+    tag('EXAMPLE', 690 - 88, 484, C.ink, 1);
+    font(92, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Grammarly', 66, 606);
+    font(58, 800); g.fillStyle = C.limeD; g.fillText('AI detector', 66, 716);
+    var facts = [['Free on Grammarly'], ['No AI detector is', '100% accurate']], y = 822;
+    for (var i = 0; i < 2; i++) {
+      var k = eo(seg(lt, 0.2 + i * 0.25, 0.5 + i * 0.25));
+      g.save(); g.globalAlpha *= k; g.translate((1 - k) * -40, 0);
+      g.fillStyle = C.ink; g.beginPath(); g.arc(102, y + 34, 32, 0, 7); g.fill();
+      g.strokeStyle = C.lime; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(88, y + 35); g.lineTo(98, y + 46); g.lineTo(118, y + 23); g.stroke();
+      font(56, 700); g.fillStyle = C.ink; g.textBaseline = 'middle'; g.textAlign = 'left';
+      for (var j = 0; j < facts[i].length; j++) g.fillText(facts[i][j], 158, y + 36 + j * 66);
+      g.restore();
+      y += 104 + (facts[i].length - 1) * 66;
+    }
+    var fk = back(seg(lt, 0.9, 1.25));
+    g.save(); g.globalAlpha *= seg(lt, 0.9, 1.05); g.translate(501, 1226); g.scale(0.8 + 0.2 * fk, 0.8 + 0.2 * fk);
+    g.fillStyle = C.ink; rr(-435, -78, 870, 156, 78); g.fill();
+    font(54, 800); g.fillStyle = C.lime; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Follow for one AI tool a day', 0, 3);
+    g.restore();
+    font(34, 800); g.fillStyle = C.mute; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.globalAlpha *= seg(lt, 1.05, 1.3); g.fillText('AI TOOL DROP', 501, 1336);
+    g.restore();
+  }
+
+  function render(t) {
+    t = ((t % DUR) + DUR) % DUR;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // lavender background: slowly drifting soft dots
+    g.fillStyle = C.bg2;
+    for (var r = 0; r < 17; r++) for (var c = 0; c < 9; c++) {
+      var ox = (r % 2) * 70 + ((t * 10) % 140), oy = (t * 6) % 120;
+      g.beginPath(); g.arc(c * 140 - 140 + ox, r * 120 - 60 + oy, 20, 0, 7); g.fill();
+    }
+    var cuts = [0, 2.5, 4.5, 6.5, 9, DUR], sc = [s1, s2, s3, s4, s5], X = 0.2, a;
+    for (var i = 0; i < 5; i++) {
+      if (i === 0) a = 1 - seg(t, cuts[1], cuts[1] + X);
+      else if (i === 4) a = seg(t, cuts[4], cuts[4] + X) * (1 - seg(t, DUR - 0.25, DUR));
+      else a = seg(t, cuts[i], cuts[i] + X) * (1 - seg(t, cuts[i + 1], cuts[i + 1] + X));
+      if (a > 0.001) sc[i](t, a);
+    }
+    var back1 = seg(t, DUR - 0.25, DUR); if (back1 > 0.001) s1(0, back1);
+  }
+
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+  if (!FILM) { var t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+  else render(0);
+})();
+</script>
+</body>
+</html>
