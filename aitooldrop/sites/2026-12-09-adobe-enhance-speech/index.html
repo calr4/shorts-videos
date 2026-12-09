@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adobe removes background noise from your recording</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #FFE6D2; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  var FILM = /film=1/.test(location.search);
+  var cv = document.getElementById('c'), g = cv.getContext('2d');
+  var W = 1080, H = 1920, DUR = 11.75;
+  var F = 'Montserrat, "Fira Sans", system-ui, sans-serif';
+  var C = { bg: '#FFE6D2', bg2: '#FFD9BD', ink: '#1B1A2E', blue: '#1F5BFF', blueL: '#DCE6FF', grey: '#8E8A93', greyL: '#C9C4C8', paper: '#FFFAF5', mute: '#8A6F5E' };
+
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function seg(t, a, b) { return cl((t - a) / (b - a)); }
+  function eo(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function eio(x) { x = cl(x); return x * x * (3 - 2 * x); }
+  function back(x) { x = cl(x); var s = 1.9; x -= 1; return x * x * ((s + 1) * x + s) + 1; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  function font(px, wt) { g.font = (wt || 700) + ' ' + px + 'px ' + F; }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---------- the recording: an invented voice shape, drawn as bars ----------
+  var NB = 44, ENV = [];
+  (function () { // four "words" with gaps between them
+    var words = [[1, 8], [11, 19], [22, 31], [34, 42]];
+    for (var i = 0; i < NB; i++) {
+      var e = 0.05;
+      for (var w = 0; w < words.length; w++) {
+        var a = words[w][0], b = words[w][1];
+        if (i >= a && i <= b) { var u = (i - a) / (b - a); e = 0.28 + 0.72 * Math.sin(Math.PI * u) * (0.6 + 0.4 * rnd(i * 3 + 1)); }
+      }
+      ENV.push(e);
+    }
+  })();
+  // p = how far the cleaning line has travelled (0..1); t animates the noise; marks = draw fan and car
+  function wave(x, y, w, h, p, t, opt) {
+    opt = opt || {};
+    var pad = w * 0.05, iw = w - pad * 2, step = iw / NB, bw = step * 0.56, cy = y + h * (opt.marks ? 0.63 : 0.5), amp = h * (opt.marks ? 0.31 : 0.4);
+    g.save();
+    g.shadowColor = 'rgba(60,30,10,.22)'; g.shadowBlur = 40; g.shadowOffsetY = 16;
+    g.fillStyle = C.paper; rr(x, y, w, h, h * 0.11); g.fill(); g.shadowColor = 'transparent';
+    rr(x, y, w, h, h * 0.11); g.clip();
+    var sx = x + pad + iw * p, q = Math.floor(t * 14);
+    if (p > 0) { g.fillStyle = C.blueL; g.fillRect(x, y, (p >= 0.999 ? w : sx - x), h); }
+    for (var i = 0; i < NB; i++) {
+      var bx = x + pad + i * step + (step - bw) / 2, mid = bx + bw / 2, e = ENV[i];
+      if (mid < sx) { // clean: smooth blue bars
+        var hh = Math.max(bw, e * amp * 2);
+        g.fillStyle = C.blue; rr(bx, cy - hh / 2, bw, hh, bw / 2); g.fill();
+      } else { // noisy: ragged grey bars that never sit still
+        var n1 = rnd(i * 7.3 + q * 1.7), n2 = rnd(i * 2.9 + q * 3.1 + 9);
+        var up = (e * 0.75 + 0.2 + 0.4 * n1) * amp, dn = (e * 0.75 + 0.2 + 0.4 * n2) * amp;
+        g.fillStyle = C.grey; g.fillRect(bx, cy - up, bw, up + dn);
+        g.fillStyle = C.greyL; g.fillRect(bx - step * 0.22, cy - up * 0.55 * n2 - 6, step * 0.2, (up * 0.55 * n2 + dn * 0.6 * n1) + 12);
+      }
+    }
+    if (opt.marks) { fan(x + w * 0.66, y + h * 0.15, h * 0.095, t, sx); car(x + w * 0.87, y + h * 0.15, h * 0.095, t, sx); }
+    if (p > 0.001 && p < 0.999) {
+      var gr = g.createLinearGradient(sx - 90, 0, sx, 0); gr.addColorStop(0, 'rgba(31,91,255,0)'); gr.addColorStop(1, 'rgba(31,91,255,.35)');
+      g.fillStyle = gr; g.fillRect(sx - 90, y, 90, h); g.fillStyle = C.ink; g.fillRect(sx - 4, y, 8, h);
+    }
+    g.restore();
+  }
+  // the things making the noise: a fan and a passing car. They fade as the line passes them.
+  function markA(mx, sx, r) { return cl((mx + r - sx) / (r * 2)); }
+  function fan(cx, cy, r, t, sx) {
+    var a = markA(cx, sx, r); if (a <= 0) return;
+    g.save(); g.globalAlpha *= a; g.translate(cx, cy);
+    g.strokeStyle = C.ink; g.lineWidth = r * 0.16; g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke();
+    g.fillStyle = C.ink;
+    for (var i = 0; i < 3; i++) { g.save(); g.rotate(t * 9 + i * 2.094); g.beginPath(); g.ellipse(0, -r * 0.48, r * 0.24, r * 0.42, 0, 0, 7); g.fill(); g.restore(); }
+    g.beginPath(); g.arc(0, 0, r * 0.17, 0, 7); g.fill();
+    g.restore();
+  }
+  function car(cx, cy, r, t, sx) {
+    var a = markA(cx, sx, r); if (a <= 0) return;
+    var j = Math.sin(t * 40) * r * 0.04;
+    g.save(); g.globalAlpha *= a; g.translate(cx, cy + j); g.fillStyle = C.ink;
+    rr(-r * 1.25, -r * 0.1, r * 2.5, r * 0.75, r * 0.25); g.fill();
+    g.beginPath(); g.moveTo(-r * 0.75, -r * 0.05); g.lineTo(-r * 0.4, -r * 0.75); g.lineTo(r * 0.45, -r * 0.75); g.lineTo(r * 0.85, -r * 0.05); g.closePath(); g.fill();
+    g.fillStyle = C.paper; g.beginPath(); g.arc(-r * 0.68, r * 0.66, r * 0.34, 0, 7); g.arc(r * 0.68, r * 0.66, r * 0.34, 0, 7); g.fill();
+    g.fillStyle = C.ink; g.beginPath(); g.arc(-r * 0.68, r * 0.66, r * 0.24, 0, 7); g.arc(r * 0.68, r * 0.66, r * 0.24, 0, 7); g.fill();
+    g.strokeStyle = C.ink; g.lineWidth = r * 0.12; g.lineCap = 'round';
+    for (var i = 0; i < 3; i++) { g.beginPath(); g.moveTo(-r * 1.6 - i * r * 0.2, -r * 0.4 + i * r * 0.4); g.lineTo(-r * 2.1 - i * r * 0.2, -r * 0.4 + i * r * 0.4); g.stroke(); }
+    g.restore();
+  }
+  function star(cx, cy, r, col, rot) {
+    g.save(); g.translate(cx, cy); g.rotate(rot || 0); g.fillStyle = col; g.beginPath();
+    for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, q = i % 2 ? r * 0.32 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function sparkles(cx, cy, R, k) {
+    if (k <= 0 || k >= 1) return;
+    for (var i = 0; i < 8; i++) {
+      var a = i * 0.785 + 0.3, d = R * (0.75 + 0.75 * eo(k)) * (0.85 + 0.3 * rnd(i));
+      g.save(); g.globalAlpha *= 1 - k;
+      star(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.6, 20 + 24 * rnd(i + 5), i % 2 ? C.blue : C.ink, k * 2);
+      g.restore();
+    }
+  }
+  function tag(text, x, y, col, a, alignRight, tcol) {
+    if (a <= 0.002) return;
+    g.save(); g.globalAlpha *= a; font(36, 800); var w = g.measureText(text).width + 48;
+    var x0 = alignRight ? x - w : x;
+    g.fillStyle = col; rr(x0, y, w, 66, 33); g.fill();
+    g.fillStyle = tcol || '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, x0 + 24, y + 35); g.restore();
+  }
+  function stepHead(n, l1, l2, a, dy) {
+    g.save(); g.globalAlpha *= a; g.translate(0, dy);
+    g.fillStyle = C.blue; rr(66, 132, 124, 124, 34); g.fill();
+    font(82, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 198);
+    font(78, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(l1, 66, 292); if (l2) g.fillText(l2, 66, 386);
+    g.restore();
+  }
+  function illus(a) {
+    g.save(); g.globalAlpha *= a; font(29, 500); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Illustration. Not the real screen.', 66, 1392); g.restore();
+  }
+  function thumb(a, t) { // the finished result stays in the corner while the steps play
+    g.save(); g.globalAlpha *= a;
+    wave(560, 124, 376, 150, 1, t);
+    tag('RESULT', 936, 290, C.blue, 1, true);
+    g.restore();
+  }
+
+  // ---------- scenes ----------
+  var WX = 66, WY = 640, WW = 884, WH = 560;
+  function s1(t, a) { // the result first: the wave is already half clean and the line is moving
+    g.save(); g.globalAlpha *= a;
+    font(84, 800); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.ink;
+    g.fillText('Adobe removes', 66, 120);
+    g.fillText('background noise', 66, 218);
+    g.fillText('from a recording.', 66, 316);
+    var fw = g.measureText('Free.').width;
+    g.fillStyle = C.blue; rr(66, 428, fw + 56, 112, 28); g.fill();
+    g.fillStyle = '#FFFFFF'; g.fillText('Free.', 94, 440);
+    var p = lerp(0.5, 1, eio(seg(t, 0.1, 1.1))), land = seg(t, 1.08, 1.8);
+    wave(WX, WY, WW, WH, p, t, { marks: true });
+    sparkles(WX + WW / 2, WY + WH / 2, 330, land);
+    tag('CLEAN', WX, WY + WH + 26, C.blue, 1);
+    tag('NOISY', WX + WW, WY + WH + 26, C.grey, 1 - seg(t, 0.95, 1.15), true);
+    g.restore();
+  }
+  function s2(t, a) { // 1. find it
+    var lt = t - 2.5, q = 'adobe enhance speech';
+    stepHead(1, 'Search this.', null, a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a, t);
+    g.save(); g.globalAlpha *= a;
+    g.fillStyle = C.paper; rr(66, 430, 884, 120, 60); g.fill(); g.strokeStyle = C.ink; g.lineWidth = 6; rr(66, 430, 884, 120, 60); g.stroke();
+    g.strokeStyle = C.ink; g.lineWidth = 9; g.lineCap = 'round'; g.beginPath(); g.arc(132, 486, 20, 0, 7); g.stroke(); g.beginPath(); g.moveTo(147, 502); g.lineTo(162, 518); g.stroke();
+    var n = Math.floor(seg(lt, 0.1, 0.8) * q.length), shown = q.slice(0, n);
+    font(54, 700); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(shown, 194, 492);
+    if (n < q.length) { g.fillStyle = C.blue; g.fillRect(194 + g.measureText(shown).width + 8, 458, 7, 66); }
+    var k = eo(seg(lt, 0.25, 0.7));
+    g.save(); g.globalAlpha *= k; g.translate(0, (1 - k) * 40);
+    wave(WX, 700, WW, 480, 0, t, { marks: true });
+    tag('YOUR NOISY RECORDING', WX, 1206, C.grey, 1);
+    g.restore();
+    illus(1);
+    g.restore();
+  }
+  function fileTile(x, y, sc, t) { // a drawn audio file
+    g.save(); g.translate(x, y); g.scale(sc, sc);
+    g.shadowColor = 'rgba(60,30,10,.25)'; g.shadowBlur = 30; g.shadowOffsetY = 12;
+    g.fillStyle = C.paper; g.beginPath(); g.moveTo(-150, -190); g.lineTo(80, -190); g.lineTo(150, -120); g.lineTo(150, 190); g.lineTo(-150, 190); g.closePath(); g.fill(); g.shadowColor = 'transparent';
+    g.fillStyle = C.greyL; g.beginPath(); g.moveTo(80, -190); g.lineTo(150, -120); g.lineTo(80, -120); g.closePath(); g.fill();
+    var q = Math.floor(t * 14);
+    for (var i = 0; i < 11; i++) { var hh = 30 + 130 * (ENV[i * 4] * 0.6 + 0.4 * rnd(i * 5.1 + q)); g.fillStyle = C.grey; g.fillRect(-120 + i * 22.5, -20 - hh / 2, 13, hh); }
+    font(34, 800); g.fillStyle = C.ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('my recording', 0, 130);
+    g.restore();
+  }
+  function s3(t, a) { // 2. choose your file
+    var lt = t - 4.5;
+    stepHead(2, 'Choose', 'your file.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a, t);
+    g.save(); g.globalAlpha *= a;
+    var tapT = 0.65, press = seg(lt, tapT, tapT + 0.08) * (1 - seg(lt, tapT + 0.12, tapT + 0.3));
+    g.setLineDash([26, 20]); g.strokeStyle = C.mute; g.lineWidth = 7; rr(126, 520, 764, 760, 50); g.stroke(); g.setLineDash([]);
+    // the button
+    var bx = 508, by = 1160, bs = 1 - 0.06 * press;
+    g.save(); g.translate(bx, by); g.scale(bs, bs);
+    g.shadowColor = 'rgba(60,30,10,.3)'; g.shadowBlur = 30; g.shadowOffsetY = 12 * (1 - press);
+    g.fillStyle = C.ink; rr(-210, -62, 420, 124, 62); g.fill(); g.shadowColor = 'transparent';
+    font(48, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Choose files', 0, 3);
+    g.restore();
+    // the file drops in
+    var d = eo(seg(lt, tapT + 0.25, tapT + 0.8)), fy = lerp(640, 800, d), bounce = 1 + 0.06 * Math.sin(Math.PI * seg(lt, tapT + 0.8, tapT + 1.15));
+    g.save(); g.globalAlpha *= seg(lt, tapT + 0.22, tapT + 0.4);
+    fileTile(508, fy, 1.15 * bounce, t);
+    g.restore();
+    // ripple and finger dot, kept off the label
+    var rp = seg(lt, tapT, tapT + 0.55), tx = bx + 150, ty = by + 70;
+    if (rp > 0 && rp < 1) { g.save(); g.globalAlpha *= 1 - rp; g.strokeStyle = C.blue; g.lineWidth = 8; g.beginPath(); g.arc(tx, ty, 60 + 120 * eo(rp), 0, 7); g.stroke(); g.restore(); }
+    var fk = eo(seg(lt, 0.2, tapT)), fx = lerp(860, tx, fk), fyy = lerp(1380, ty, fk), fa = seg(lt, 0.15, 0.3) * (1 - seg(lt, tapT + 0.4, tapT + 0.65));
+    g.save(); g.globalAlpha *= fa; g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = C.ink; g.lineWidth = 7;
+    g.beginPath(); g.arc(fx, fyy, 40 - 7 * press, 0, 7); g.fill(); g.stroke(); g.restore();
+    illus(1);
+    g.restore();
+  }
+  function s4(t, a) { // 3. it comes back clean
+    var lt = t - 6.5;
+    stepHead(3, 'It comes back', 'clean.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    g.save(); g.globalAlpha *= a;
+    var p = eio(seg(lt, 0.15, 1.3)), land = seg(lt, 1.28, 2.0);
+    wave(WX, WY, WW, WH, p, t, { marks: true });
+    sparkles(WX + WW / 2, WY + WH / 2, 330, land);
+    tag('CLEAN', WX, WY + WH + 26, C.blue, seg(lt, 0.3, 0.5));
+    tag('NOISY', WX + WW, WY + WH + 26, C.grey, 1 - seg(lt, 1.15, 1.35), true);
+    illus(1);
+    g.restore();
+  }
+  function s5(t, a) { // before and after, facts from the maker's page, then follow
+    var lt = t - 9;
+    g.save(); g.globalAlpha *= a;
+    tag('BEFORE: NOISY', 66, 118, C.grey, 1);
+    wave(66, 198, 884, 170, 0, t);
+    tag('AFTER: CLEAN', 66, 392, C.blue, 1);
+    wave(66, 472, 884, 170, 1, t);
+    font(88, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Adobe Podcast', 66, 682);
+    font(58, 800); g.fillStyle = C.blue; g.fillText('Enhance Speech', 66, 788);
+    var facts = [['Free to use every day'], ['Bigger files need', 'Premium']], y = 888;
+    for (var i = 0; i < 2; i++) {
+      var k = eo(seg(lt, 0.2 + i * 0.25, 0.5 + i * 0.25));
+      g.save(); g.globalAlpha *= k; g.translate((1 - k) * -40, 0);
+      g.fillStyle = C.ink; g.beginPath(); g.arc(102, y + 34, 32, 0, 7); g.fill();
+      g.strokeStyle = '#FFFFFF'; g.lineWidth = 8; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(88, y + 35); g.lineTo(98, y + 46); g.lineTo(118, y + 23); g.stroke();
+      font(54, 700); g.fillStyle = C.ink; g.textBaseline = 'middle'; g.textAlign = 'left';
+      for (var j = 0; j < facts[i].length; j++) g.fillText(facts[i][j], 158, y + 36 + j * 66);
+      g.restore();
+      y += 104 + (facts[i].length - 1) * 66;
+    }
+    var fk = back(seg(lt, 0.9, 1.25));
+    g.save(); g.globalAlpha *= seg(lt, 0.9, 1.05); g.translate(508, 1268); g.scale(0.8 + 0.2 * fk, 0.8 + 0.2 * fk);
+    g.fillStyle = C.blue; rr(-442, -78, 884, 156, 78); g.fill();
+    font(50, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Follow for one AI tool a day', 0, 3);
+    g.restore();
+    font(34, 800); g.fillStyle = C.mute; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.globalAlpha *= seg(lt, 1.05, 1.3); g.fillText('AI TOOL DROP', 508, 1372);
+    g.restore();
+  }
+
+  function render(t) {
+    t = ((t % DUR) + DUR) % DUR;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // peach background: slow horizontal ripples, like quiet sound
+    g.strokeStyle = C.bg2; g.lineWidth = 14; g.lineCap = 'round';
+    for (var r = 0; r < 13; r++) {
+      g.beginPath();
+      for (var x = -20; x <= W + 20; x += 20) { var yy = 80 + r * 150 + 26 * Math.sin(x * 0.012 + r * 1.3 + t * 2 * Math.PI * 4 / DUR); if (x === -20) g.moveTo(x, yy); else g.lineTo(x, yy); }
+      g.stroke();
+    }
+    var cuts = [0, 2.5, 4.5, 6.5, 9, DUR], sc = [s1, s2, s3, s4, s5], X = 0.2, a;
+    for (var i = 0; i < 5; i++) {
+      if (i === 0) a = 1 - seg(t, cuts[1], cuts[1] + X);
+      else if (i === 4) a = seg(t, cuts[4], cuts[4] + X) * (1 - seg(t, DUR - 0.25, DUR));
+      else a = seg(t, cuts[i], cuts[i] + X) * (1 - seg(t, cuts[i + 1], cuts[i + 1] + X));
+      if (a > 0.001) sc[i](t, a);
+    }
+    var back1 = seg(t, DUR - 0.25, DUR); if (back1 > 0.001) s1(0, back1);
+  }
+
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+  if (!FILM) { var t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+  else render(0);
+})();
+</script>
+</body>
+</html>
