@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ChatGPT turns your notes into flashcards</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #FBF1DC; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script>
+(function () {
+  var FILM = /film=1/.test(location.search);
+  var cv = document.getElementById('c'), g = cv.getContext('2d');
+  var W = 1080, H = 1920, DUR = 12.6;
+  var F = 'Montserrat, "Fira Sans", system-ui, sans-serif';
+  var HF = '"Comic Relief", "Comic Sans MS", Montserrat, sans-serif';
+  var C = { bg: '#FBF1DC', bg2: '#F3E4C4', ink: '#0C4A47', teal: '#12706A', tealL: '#CFE7E2', coral: '#FF6A55', coralD: '#E24D3A', coralL: '#FFC9BE', paper: '#FFFDF7', mute: '#8C7A5C', line: '#BFD9D6' };
+
+  function cl(x) { return Math.max(0, Math.min(1, x)); }
+  function seg(t, a, b) { return cl((t - a) / (b - a)); }
+  function eo(x) { x = cl(x); return 1 - Math.pow(1 - x, 3); }
+  function eio(x) { x = cl(x); return x * x * (3 - 2 * x); }
+  function back(x) { x = cl(x); var s = 1.9; x -= 1; return x * x * ((s + 1) * x + s) + 1; }
+  function lerp(a, b, k) { return a + (b - a) * k; }
+  function rr(x, y, w, h, r) { g.beginPath(); g.roundRect(x, y, w, h, r); }
+  function font(px, wt, fam) { g.font = (wt || 700) + ' ' + px + 'px ' + (fam || F); }
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  // ---------- invented example content ----------
+  var CARDS = [
+    { q: ['What makes energy', 'for the cell?'], a: ['Mitochondria'] },
+    { q: ['What holds', 'the cell’s DNA?'], a: ['The nucleus'] },
+    { q: ['What surrounds', 'the cell?'], a: ['The cell', 'membrane'] }
+  ];
+
+  // ---------- drawn things ----------
+  // a page of handwritten-style notes, centred on 0,0 at size 380 x 520
+  function notes(cx, cy, sc, rot, sx) {
+    g.save(); g.translate(cx, cy); g.rotate(rot || 0); g.scale(sc * (sx === undefined ? 1 : sx), sc);
+    g.shadowColor = 'rgba(70,50,10,.25)'; g.shadowBlur = 36; g.shadowOffsetY = 14;
+    g.fillStyle = C.paper; rr(-190, -260, 380, 520, 18); g.fill(); g.shadowColor = 'transparent';
+    g.strokeStyle = C.line; g.lineWidth = 3;
+    for (var i = 0; i < 9; i++) { g.beginPath(); g.moveTo(-190, -150 + i * 46); g.lineTo(190, -150 + i * 46); g.stroke(); }
+    g.strokeStyle = C.coralL; g.lineWidth = 4; g.beginPath(); g.moveTo(-142, -260); g.lineTo(-142, 260); g.stroke();
+    font(40, 700, HF); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.fillText('Biology: the cell', -124, -176);
+    g.strokeStyle = C.coral; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath();
+    for (var x = -124; x <= 150; x += 8) { var yy = -160 + 4 * Math.sin(x * 0.11); if (x === -124) g.moveTo(x, yy); else g.lineTo(x, yy); }
+    g.stroke();
+    // scribbled lines of writing
+    g.strokeStyle = C.ink; g.lineWidth = 5;
+    for (var r = 0; r < 4; r++) {
+      var len = 150 + 120 * rnd(r + 2), y0 = -118 + r * 46;
+      g.beginPath();
+      for (var xx = 0; xx <= len; xx += 5) { var y1 = y0 + 9 * Math.sin(xx * 0.33 + r * 2) * (0.5 + 0.5 * Math.sin(xx * 0.07 + r)); if (xx === 0) g.moveTo(-124 + xx, y1); else g.lineTo(-124 + xx, y1); }
+      g.stroke();
+    }
+    // a doodle of a cell
+    g.strokeStyle = C.ink; g.lineWidth = 6; g.beginPath(); g.ellipse(10, 150, 130, 82, -0.08, 0, 7); g.stroke();
+    g.fillStyle = C.coral; g.beginPath(); g.arc(-28, 146, 32, 0, 7); g.fill();
+    g.fillStyle = C.teal; g.beginPath(); g.ellipse(70, 124, 30, 15, 0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(62, 186, 26, 13, -0.4, 0, 7); g.fill();
+    g.restore();
+  }
+  // one flashcard centred on cx,cy. flip 0 = question side, 1 = answer side
+  function card(cx, cy, w, h, flip, cd, opt) {
+    opt = opt || {};
+    var ang = Math.PI * cl(flip), sx = Math.abs(Math.cos(ang)), isA = flip > 0.5, r = h * 0.1, u = h / 440;
+    g.save(); g.translate(cx, cy - Math.sin(ang) * h * 0.06); g.rotate(opt.rot || 0); g.scale(Math.max(0.02, sx), 1);
+    if (!opt.flat) { g.shadowColor = 'rgba(70,40,10,.28)'; g.shadowBlur = 40 * u + 10; g.shadowOffsetY = 16 * u; }
+    g.fillStyle = isA ? C.paper : C.coral; rr(-w / 2, -h / 2, w, h, r); g.fill(); g.shadowColor = 'transparent';
+    if (isA) { g.strokeStyle = C.teal; g.lineWidth = 10 * u; rr(-w / 2 + 5 * u, -h / 2 + 5 * u, w - 10 * u, h - 10 * u, r - 4 * u); g.stroke(); }
+    if (cd) {
+      var lines = isA ? cd.a : cd.q, px = (isA ? 78 : 62) * u * (opt.ts || 1), lh = px * 1.18;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      font(26 * u + 4, 800); g.fillStyle = isA ? C.coral : 'rgba(255,255,255,.85)';
+      g.fillText(isA ? 'ANSWER' : 'QUESTION', 0, -h / 2 + 52 * u);
+      font(px, 800); g.fillStyle = isA ? C.ink : '#FFFFFF';
+      var y0 = 14 * u - (lines.length - 1) * lh / 2;
+      for (var i = 0; i < lines.length; i++) g.fillText(lines[i], 0, y0 + i * lh);
+    }
+    g.restore();
+  }
+  function stack(cx, cy, w, h, n) { // the cards waiting underneath
+    for (var i = n; i >= 1; i--) {
+      g.save(); g.translate(cx + i * 9 * (i % 2 ? 1 : -1), cy + i * 16); g.rotate((i % 2 ? 1 : -1) * 0.028 * i);
+      g.fillStyle = i % 2 ? C.coralD : C.coralL; rr(-w / 2, -h / 2, w, h, h * 0.1); g.fill(); g.restore();
+    }
+  }
+  function star(cx, cy, r, col, rot) {
+    g.save(); g.translate(cx, cy); g.rotate(rot || 0); g.fillStyle = col; g.beginPath();
+    for (var i = 0; i < 8; i++) { var a = i * Math.PI / 4, q = i % 2 ? r * 0.32 : r; g.lineTo(Math.cos(a) * q, Math.sin(a) * q); }
+    g.closePath(); g.fill(); g.restore();
+  }
+  function sparkles(cx, cy, R, k) {
+    if (k <= 0 || k >= 1) return;
+    for (var i = 0; i < 8; i++) {
+      var a = i * 0.785 + 0.3, d = R * (0.75 + 0.75 * eo(k)) * (0.85 + 0.3 * rnd(i));
+      g.save(); g.globalAlpha *= 1 - k;
+      star(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.62, 20 + 24 * rnd(i + 5), i % 2 ? C.coral : C.teal, k * 2);
+      g.restore();
+    }
+  }
+  function tick(cx, cy, r, col) {
+    g.save(); g.strokeStyle = col; g.lineWidth = r * 0.3; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(cx - r * 0.5, cy + r * 0.02); g.lineTo(cx - r * 0.12, cy + r * 0.4); g.lineTo(cx + r * 0.55, cy - r * 0.38); g.stroke(); g.restore();
+  }
+  function cross(cx, cy, r, col) {
+    g.save(); g.strokeStyle = col; g.lineWidth = r * 0.3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(cx - r * 0.4, cy - r * 0.4); g.lineTo(cx + r * 0.4, cy + r * 0.4); g.moveTo(cx + r * 0.4, cy - r * 0.4); g.lineTo(cx - r * 0.4, cy + r * 0.4); g.stroke(); g.restore();
+  }
+  function tag(text, x, y, col, a, alignRight, tcol) {
+    if (a <= 0.002) return;
+    g.save(); g.globalAlpha *= a; font(36, 800); var w = g.measureText(text).width + 48;
+    var x0 = alignRight ? x - w : x;
+    g.fillStyle = col; rr(x0, y, w, 66, 33); g.fill();
+    g.fillStyle = tcol || '#FFFFFF'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(text, x0 + 24, y + 35); g.restore();
+  }
+  function stepHead(n, l1, l2, a, dy) {
+    g.save(); g.globalAlpha *= a; g.translate(0, dy);
+    g.fillStyle = C.coral; rr(66, 132, 124, 124, 34); g.fill();
+    font(82, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 128, 198);
+    var px = 78; font(px, 800);
+    while (Math.max(g.measureText(l1).width, l2 ? g.measureText(l2).width : 0) > 880 && px > 50) { px -= 2; font(px, 800); }
+    g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText(l1, 66, 292); if (l2) g.fillText(l2, 66, 386);
+    g.restore();
+  }
+  function illus(a) {
+    g.save(); g.globalAlpha *= a; font(29, 500); g.fillStyle = C.mute; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('Illustration. Not the real screen. Example notes.', 66, 1392); g.restore();
+  }
+  function thumb(a) { // the finished result stays in the corner while the steps play
+    g.save(); g.globalAlpha *= a;
+    stack(770, 190, 300, 150, 2);
+    card(770, 190, 300, 150, 1, CARDS[0], { ts: 0.82 });
+    tag('RESULT', 936, 296, C.teal, 1, true);
+    g.restore();
+  }
+  function finger(x, y, press, a) {
+    if (a <= 0.002) return;
+    g.save(); g.globalAlpha *= a; g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = C.ink; g.lineWidth = 7;
+    g.beginPath(); g.arc(x, y, 40 - 7 * press, 0, 7); g.fill(); g.stroke(); g.restore();
+  }
+  function ripple(x, y, k) {
+    if (k <= 0 || k >= 1) return;
+    g.save(); g.globalAlpha *= 1 - k; g.strokeStyle = C.teal; g.lineWidth = 8; g.beginPath(); g.arc(x, y, 50 + 110 * eo(k), 0, 7); g.stroke(); g.restore();
+  }
+  function pressAt(lt, tt) { return seg(lt, tt, tt + 0.08) * (1 - seg(lt, tt + 0.12, tt + 0.3)); }
+  // finger path through timed points [time, x, y]
+  function path(lt, pts) {
+    if (lt <= pts[0][0]) return [pts[0][1], pts[0][2]];
+    for (var i = 1; i < pts.length; i++) if (lt <= pts[i][0]) { var k = eio(seg(lt, pts[i - 1][0], pts[i][0])); return [lerp(pts[i - 1][1], pts[i][1], k), lerp(pts[i - 1][2], pts[i][2], k)]; }
+    var l = pts[pts.length - 1]; return [l[1], l[2]];
+  }
+  function msgBox(chip, text, caret, sendPress) { // a plain message box, drawn from scratch
+    g.save();
+    g.shadowColor = 'rgba(70,50,10,.18)'; g.shadowBlur = 30; g.shadowOffsetY = 10;
+    g.fillStyle = C.paper; rr(66, 1150, 884, 170, 60); g.fill(); g.shadowColor = 'transparent';
+    g.strokeStyle = C.ink; g.lineWidth = 6; rr(66, 1150, 884, 170, 60); g.stroke();
+    var tx = 196;
+    if (chip > 0) { notes(140, 1235, 0.2 * chip + 0.02, -0.06); tx = 196; }
+    else { g.strokeStyle = C.ink; g.lineWidth = 8; g.lineCap = 'round'; g.beginPath(); g.arc(140, 1235, 38, 0, 7); g.stroke(); g.beginPath(); g.moveTo(122, 1235); g.lineTo(158, 1235); g.moveTo(140, 1217); g.lineTo(140, 1253); g.stroke(); }
+    font(46, 700); g.textAlign = 'left'; g.textBaseline = 'middle';
+    if (text === null) { g.fillStyle = C.mute; g.fillText('Message', tx + 8, 1238); }
+    else { g.fillStyle = C.ink; g.fillText(text, tx, 1238); if (caret) { g.fillStyle = C.coral; g.fillRect(tx + g.measureText(text).width + 6, 1206, 6, 62); } }
+    var s = 1 - 0.1 * (sendPress || 0);
+    g.save(); g.translate(884, 1235); g.scale(s, s); g.fillStyle = text ? C.coral : C.coralL; g.beginPath(); g.arc(0, 0, 46, 0, 7); g.fill();
+    g.strokeStyle = '#FFFFFF'; g.lineWidth = 9; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(0, 20); g.lineTo(0, -20); g.moveTo(-17, -4); g.lineTo(0, -21); g.lineTo(17, -4); g.stroke(); g.restore();
+    g.restore();
+  }
+
+  // ---------- scenes ----------
+  var SX = 628, SY = 900, SW = 620, SH = 440;
+  function s1(t, a) { // the result first: notes are already becoming cards and the top card flips
+    g.save(); g.globalAlpha *= a;
+    font(84, 800); g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = C.ink;
+    g.fillText('ChatGPT turns', 66, 120);
+    g.fillText('your notes into', 66, 218);
+    var fw = g.measureText('flashcards.').width;
+    g.fillStyle = C.coral; rr(66, 326, fw + 56, 112, 28); g.fill();
+    g.fillStyle = '#FFFFFF'; g.fillText('flashcards.', 94, 338);
+    notes(262, 820, 1, -0.07);
+    tag('YOUR NOTES', 66, 1190, C.teal, 1);
+    // small cards fly off the page into the stack
+    for (var i = 0; i < 3; i++) {
+      var k = seg(t, -0.35 + i * 0.42, 0.25 + i * 0.42);
+      if (k > 0 && k < 1) { var e = eio(k); g.save(); g.globalAlpha *= Math.min(1, 4 * (1 - k)); card(lerp(280, SX, e), lerp(760, SY, e) - 150 * Math.sin(Math.PI * e), lerp(150, 420, e), lerp(100, 280, e), 0, null, { rot: -0.5 * (1 - e), flat: true }); g.restore(); }
+    }
+    stack(SX, SY, SW, SH, 2);
+    var fl = eio(seg(t, 0.3, 0.85)), land = seg(t, 0.8, 1.5);
+    card(SX, SY, SW, SH, fl, CARDS[0]);
+    sparkles(SX, SY, 300, land);
+    tag('FLASHCARDS', 938, 1190, C.coral, 1, true);
+    g.restore();
+  }
+  function s2(t, a) { // 1. open it, add your notes
+    var lt = t - 2.5;
+    stepHead(1, 'Open ChatGPT.', 'Add your notes.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a);
+    g.save(); g.globalAlpha *= a;
+    var tapT = 0.75, d = eio(seg(lt, tapT + 0.15, tapT + 0.9));
+    msgBox(d >= 1 ? 1 : 0, d >= 1 ? '' : null, false, 0);
+    if (d >= 1) { font(40, 800); g.fillStyle = C.teal; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('my notes', 196, 1238); }
+    if (d < 1) { notes(lerp(508, 140, d), lerp(800, 1235, d), lerp(1, 0.2, d), lerp(-0.04, -0.06, d)); }
+    tag('YOUR NOTES', 66, 1070, C.teal, 1 - seg(lt, tapT + 0.1, tapT + 0.3));
+    var bounce = seg(lt, tapT + 0.9, tapT + 1.25); if (bounce > 0 && bounce < 1) ripple(140, 1235, bounce);
+    ripple(140, 1235, seg(lt, tapT, tapT + 0.5));
+    var fk = eo(seg(lt, 0.15, tapT));
+    finger(lerp(820, 176, fk), lerp(1380, 1272, fk), pressAt(lt, tapT), seg(lt, 0.1, 0.25) * (1 - seg(lt, tapT + 0.35, tapT + 0.6)));
+    illus(1);
+    g.restore();
+  }
+  function s3(t, a) { // 2. ask for flashcards
+    var lt = t - 4.5, q = 'turn this into flashcards';
+    stepHead(2, 'Type: turn this', 'into flashcards.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    thumb(a);
+    g.save(); g.globalAlpha *= a;
+    var sendT = 1.15, n = Math.floor(seg(lt, 0.12, 0.95) * q.length), sent = lt > sendT + 0.1;
+    msgBox(1, sent ? null : q.slice(0, n), !sent && n < q.length, pressAt(lt, sendT));
+    // the notes turn into the cards
+    var out = eio(seg(lt, sendT + 0.05, sendT + 0.3)), inn = eio(seg(lt, sendT + 0.3, sendT + 0.55));
+    if (out < 1) notes(508, 800, 1, -0.04, 1 - out);
+    else { g.save(); g.translate(508, 800); g.scale(Math.max(0.02, inn), 1); g.translate(-508, -800); stack(508, 800, 720, 440, 2); card(508, 800, 720, 440, 0, CARDS[0]); g.restore(); }
+    sparkles(508, 800, 360, seg(lt, sendT + 0.5, sendT + 1.2));
+    tag('YOUR NOTES', 66, 1070, C.teal, 1 - seg(lt, sendT, sendT + 0.15));
+    tag('FLASHCARDS', 66, 1070, C.coral, seg(lt, sendT + 0.5, sendT + 0.65));
+    ripple(884, 1235, seg(lt, sendT, sendT + 0.5));
+    var fk = eo(seg(lt, 0.7, sendT));
+    finger(lerp(700, 916, fk), lerp(1400, 1272, fk), pressAt(lt, sendT), seg(lt, 0.65, 0.8) * (1 - seg(lt, sendT + 0.35, sendT + 0.6)));
+    illus(1);
+    g.restore();
+  }
+  function s4(t, a) { // 3. flip, tick what you know, cross what you don't
+    var lt = t - 6.5, CX = 508, CY = 800, CW = 760, CH = 460;
+    stepHead(3, 'Tap to flip.', 'Tick what you know.', a, (1 - eo(seg(lt, 0, 0.3))) * 30);
+    g.save(); g.globalAlpha *= a;
+    var T1 = 0.45, K1 = 1.25, T2 = 1.95, K2 = 2.65;
+    stack(CX, CY, CW, CH, 2);
+    // second card sits under the first
+    var f2 = eio(seg(lt, T2 + 0.05, T2 + 0.4)), drop2 = eio(seg(lt, K2 + 0.3, K2 + 0.6));
+    g.save(); g.globalAlpha *= 1 - drop2 * 0.999; g.translate(0, drop2 * 70);
+    card(CX, CY, CW, CH, f2, CARDS[1]);
+    var st2 = back(seg(lt, K2 + 0.02, K2 + 0.22));
+    if (lt > K2) { g.save(); g.translate(CX + 270, CY - 140); g.scale(st2, st2); g.fillStyle = C.coral; g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fill(); cross(0, 0, 66, '#FFFFFF'); g.restore(); }
+    g.restore();
+    // first card: flips, gets a tick, leaves
+    var f1 = eio(seg(lt, T1 + 0.05, T1 + 0.4)), go = eio(seg(lt, K1 + 0.3, K1 + 0.6));
+    if (go < 1) {
+      g.save(); g.globalAlpha *= 1 - go; g.translate(-go * 700, go * 40); g.translate(CX, CY); g.rotate(-go * 0.25); g.translate(-CX, -CY);
+      card(CX, CY, CW, CH, f1, CARDS[0]);
+      var st1 = back(seg(lt, K1 + 0.02, K1 + 0.22));
+      if (lt > K1) { g.save(); g.translate(CX + 270, CY - 140); g.scale(st1, st1); g.fillStyle = C.teal; g.beginPath(); g.arc(0, 0, 66, 0, 7); g.fill(); tick(0, 0, 66, '#FFFFFF'); g.restore(); }
+      g.restore();
+    }
+    // the two buttons
+    var bx1 = 348, bx2 = 668, by = 1210, p1 = pressAt(lt, K2), p2 = pressAt(lt, K1);
+    g.save(); g.translate(bx1, by); g.scale(1 - 0.1 * p1, 1 - 0.1 * p1); g.fillStyle = C.paper; g.strokeStyle = C.coral; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 84, 0, 7); g.fill(); g.stroke(); cross(0, 0, 80, C.coral); g.restore();
+    g.save(); g.translate(bx2, by); g.scale(1 - 0.1 * p2, 1 - 0.1 * p2); g.fillStyle = C.paper; g.strokeStyle = C.teal; g.lineWidth = 9; g.beginPath(); g.arc(0, 0, 84, 0, 7); g.fill(); g.stroke(); tick(0, 0, 80, C.teal); g.restore();
+    ripple(CX + 150, CY + 120, seg(lt, T1, T1 + 0.5)); ripple(bx2, by, seg(lt, K1, K1 + 0.5));
+    ripple(CX + 150, CY + 120, seg(lt, T2, T2 + 0.5)); ripple(bx1, by, seg(lt, K2, K2 + 0.5));
+    var p = path(lt, [[0.1, 860, 1380], [T1, CX + 180, CY + 150], [T1 + 0.3, CX + 180, CY + 150], [K1, bx2 + 34, by + 40], [K1 + 0.25, bx2 + 34, by + 40], [T2, CX + 180, CY + 150], [T2 + 0.3, CX + 180, CY + 150], [K2, bx1 + 34, by + 40]]);
+    finger(p[0], p[1], Math.max(pressAt(lt, T1), pressAt(lt, K1), pressAt(lt, T2), pressAt(lt, K2)), seg(lt, 0.05, 0.2));
+    illus(1);
+    g.restore();
+  }
+  function s5(t, a) { // the cards again, two facts from the maker's page, then follow
+    var lt = t - 9.8;
+    g.save(); g.globalAlpha *= a;
+    stack(508, 340, 640, 380, 2);
+    card(508, 340, 640, 380, eio(seg(lt, 0.35, 0.8)), CARDS[2]);
+    font(88, 800); g.fillStyle = C.ink; g.textAlign = 'left'; g.textBaseline = 'top';
+    g.fillText('ChatGPT', 66, 610);
+    font(58, 800); g.fillStyle = C.coral; g.fillText('Flashcards from your notes', 66, 716);
+    var facts = ['Shuffle the cards', 'Saved in your library'], y = 826;
+    for (var i = 0; i < 2; i++) {
+      var k = eo(seg(lt, 0.2 + i * 0.25, 0.5 + i * 0.25));
+      g.save(); g.globalAlpha *= k; g.translate((1 - k) * -40, 0);
+      g.fillStyle = C.teal; g.beginPath(); g.arc(102, y + 34, 32, 0, 7); g.fill(); tick(102, y + 34, 34, '#FFFFFF');
+      font(54, 700); g.fillStyle = C.ink; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillText(facts[i], 158, y + 36);
+      g.restore();
+      y += 104;
+    }
+    var fk = back(seg(lt, 0.9, 1.25));
+    g.save(); g.globalAlpha *= seg(lt, 0.9, 1.05); g.translate(508, 1150); g.scale(0.8 + 0.2 * fk, 0.8 + 0.2 * fk);
+    g.fillStyle = C.ink; rr(-442, -78, 884, 156, 78); g.fill();
+    font(50, 800); g.fillStyle = '#FFFFFF'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Follow for one AI tool a day', 0, 3);
+    g.restore();
+    font(34, 800); g.fillStyle = C.mute; g.textAlign = 'center'; g.textBaseline = 'top';
+    g.globalAlpha *= seg(lt, 1.05, 1.3); g.fillText('AI TOOL DROP', 508, 1256);
+    g.restore();
+  }
+
+  function render(t) {
+    t = ((t % DUR) + DUR) % DUR;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    g.fillStyle = C.bg; g.fillRect(0, 0, W, H);
+    // cream background: a slow drifting field of dots, like dotted notebook paper
+    g.fillStyle = C.bg2;
+    var off = 90 * t / DUR * 2;
+    for (var r = -1; r < 23; r++) for (var c = 0; c < 13; c++) { g.beginPath(); g.arc(45 + c * 90 + (r % 2 ? 45 : 0), r * 90 + (off % 180), 9, 0, 7); g.fill(); }
+    var cuts = [0, 2.5, 4.5, 6.5, 9.8, DUR], sc = [s1, s2, s3, s4, s5], X = 0.2, a;
+    for (var i = 0; i < 5; i++) {
+      if (i === 0) a = 1 - seg(t, cuts[1], cuts[1] + X);
+      else if (i === 4) a = seg(t, cuts[4], cuts[4] + X) * (1 - seg(t, DUR - 0.25, DUR));
+      else a = seg(t, cuts[i], cuts[i] + X) * (1 - seg(t, cuts[i + 1], cuts[i + 1] + X));
+      if (a > 0.001) sc[i](t, a);
+    }
+    var back1 = seg(t, DUR - 0.25, DUR); if (back1 > 0.001) s1(0, back1);
+  }
+
+  window.__film = { duration: DUR, keys: [[0, 0], [DUR, 0]] };
+  window.__frame = function (t) { render(t); };
+  if (!FILM) { var t0 = performance.now(); (function loop() { render((performance.now() - t0) / 1000); requestAnimationFrame(loop); })(); }
+  else render(0);
+})();
+</script>
+</body>
+</html>
